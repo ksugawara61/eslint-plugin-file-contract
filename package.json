@@ -1,0 +1,83 @@
+{
+  "name": "eslint-plugin-file-contract",
+  "version": "0.1.0",
+  "description": "Declare, per file role, an allowlist of what a file may import, export and declare, and which files may exist. Works with oxlint and ESLint.",
+  "keywords": [
+    "allowlist",
+    "architecture",
+    "eslint",
+    "eslint-plugin",
+    "eslintplugin",
+    "oxlint",
+    "oxlint-plugin"
+  ],
+  "homepage": "https://github.com/ksugawara61/eslint-plugin-file-contract#readme",
+  "bugs": "https://github.com/ksugawara61/eslint-plugin-file-contract/issues",
+  "license": "MIT",
+  "author": "k2o",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ksugawara61/eslint-plugin-file-contract.git"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint --disable-nested-config",
+    "prepack": "pnpm build",
+    "test": "vitest run",
+    "test:e2e": "pnpm build && node --test test/e2e/*.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@oxlint/plugins": "^1.87.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@typescript-eslint/parser": "^8.0.0",
+    "eslint": "^10.0.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "eslint": ">=9.0.0",
+    "oxlint": ">=1.0.0",
+    "typescript": ">=5.0.0 <7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "eslint": {
+      "optional": true
+    },
+    "oxlint": {
+      "optional": true
+    },
+    "typescript": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "packageManager": "pnpm@11.1.2",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

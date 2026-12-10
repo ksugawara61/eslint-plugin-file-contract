@@ -1,0 +1,331 @@
+export type Locale = "en" | "ja";
+
+export const LOCALES: readonly Locale[] = ["en", "ja"];
+
+export type DeclarationKind = "constant" | "function" | "type";
+
+export type Subject = { kind: DeclarationKind; name: string };
+
+export type SignatureCheck = "annotation" | "call" | "returns" | "satisfies";
+
+export type ImportDescription = {
+  from: string;
+  names?: string[];
+  not?: string[];
+  typeOnly?: boolean;
+};
+
+export type ExportDescription = {
+  definition?: string;
+  kind: DeclarationKind;
+  name?: string;
+};
+
+export type ParamTypeDescription = { from: string; names?: string[] };
+
+export type OptionsParamProblem =
+  | { kind: "count" }
+  | { key: string; kind: "property" }
+  | { kind: "shape" };
+
+export type PropValuesDescription = {
+  arrays: boolean;
+  slots: string[];
+  types: string[];
+};
+
+export type PropDescription = { declaredIn?: string; name: string };
+
+export type Messages = {
+  declarationNotAllowed: (
+    role: string,
+    subject: Subject,
+    allowed: string,
+  ) => string;
+  defaultExportStatement: string;
+  describeExport: (entry: ExportDescription) => string;
+  describeImport: (entry: ImportDescription) => string;
+  describeParamType: (entry: ParamTypeDescription) => string;
+  exportNotAllowed: (role: string, subject: Subject, allowed: string) => string;
+  fileNotAllowed: (scope: string, path: string, allowed: string[]) => string;
+  importNameNotAllowed: (
+    role: string,
+    source: string,
+    name: string,
+    allowed: string,
+  ) => string;
+  importNotAllowed: (role: string, source: string, allowed: string) => string;
+  importTypeOnly: (role: string, source: string) => string;
+  kind: Record<DeclarationKind, string>;
+  none: string;
+  optionsParam: (
+    role: string,
+    functionName: string,
+    position: number,
+    problem: OptionsParamProblem,
+    maxProperties: number,
+  ) => string;
+  paramNotDerived: (
+    role: string,
+    functionName: string,
+    position: number,
+    allowedTypes: string,
+    maxOptionProperties: number | null,
+  ) => string;
+  paramTypeAnnotation: (
+    role: string,
+    subject: Subject,
+    position: number,
+    patterns: string[],
+  ) => string;
+  propFunctionName: (
+    role: string,
+    owner: Subject,
+    prop: PropDescription,
+    patterns: string[],
+  ) => string;
+  propValue: (
+    role: string,
+    owner: Subject,
+    prop: PropDescription,
+    values: PropValuesDescription,
+  ) => string;
+  returnFunctionName: (
+    role: string,
+    functionName: string,
+    returnedName: string,
+    patterns: string[],
+  ) => string;
+  signature: (
+    role: string,
+    subject: Subject,
+    check: SignatureCheck,
+    patterns: string[],
+  ) => string;
+  statementNotAllowed: (role: string, allowed: string) => string;
+};
+
+const alternatives = (patterns: string[]) => patterns.join(" / ");
+
+const EN_KIND: Record<DeclarationKind, string> = {
+  constant: "constant",
+  function: "function",
+  type: "type",
+};
+
+const EN_SIGNATURE: Record<SignatureCheck, string> = {
+  annotation: "type annotation",
+  call: "function called by the initializer",
+  returns: "return type annotation",
+  satisfies: "`satisfies` type of the initializer",
+};
+
+const EN_OPTIONS_VALUE =
+  "string, number, boolean, a literal, null or undefined, or a union of these";
+
+const enSubject = ({ kind, name }: Subject) => `${EN_KIND[kind]} ${name}`;
+
+const enOrdinal = (position: number) => {
+  const suffix =
+    position % 100 >= 11 && position % 100 <= 13
+      ? "th"
+      : (["th", "st", "nd", "rd"][position % 10] ?? "th");
+  return `${position}${suffix}`;
+};
+
+const enDeclaredIn = ({ declaredIn }: PropDescription) =>
+  declaredIn === undefined ? "" : ` (declared in ${declaredIn})`;
+
+const enPropOf = (owner: Subject, prop: PropDescription) =>
+  owner.kind === "type"
+    ? `property ${prop.name}${enDeclaredIn(prop)} of type ${owner.name}`
+    : `prop ${prop.name}${enDeclaredIn(prop)} of ${enSubject(owner)}`;
+
+const en: Messages = {
+  declarationNotAllowed: (role, subject, allowed) =>
+    `${role} cannot declare ${enSubject(subject)}. Allowed declarations: ${allowed}.`,
+  defaultExportStatement: "export default (identifier only)",
+  describeExport: ({ definition, kind, name }) => {
+    const label = name ? `${EN_KIND[kind]} ${name}` : EN_KIND[kind];
+    return definition ? `${label} (defined as ${definition} only)` : label;
+  },
+  describeImport: ({ from, names, not, typeOnly }) => {
+    const source = not ? `${from} (except ${alternatives(not)})` : from;
+    if (typeOnly) return `${source} (types only)`;
+    return names ? `${source} (values ${alternatives(names)} only)` : source;
+  },
+  describeParamType: ({ from, names }) =>
+    names ? `${alternatives(names)} from ${from}` : from,
+  exportNotAllowed: (role, subject, allowed) =>
+    `${role} cannot export ${enSubject(subject)}. Allowed exports: ${allowed}.`,
+  fileNotAllowed: (scope, path, allowed) =>
+    `"${path}" is not allowed in ${scope}. Allowed files: ${allowed.join(", ")}.`,
+  importNameNotAllowed: (role, source, name, allowed) =>
+    `${role} cannot import ${name} from "${source}". Allowed value imports: ${allowed}.`,
+  importNotAllowed: (role, source, allowed) =>
+    `${role} cannot import "${source}". Allowed imports: ${allowed}.`,
+  importTypeOnly: (role, source) =>
+    `${role} can only import types from "${source}". Use \`import type\`.`,
+  kind: EN_KIND,
+  none: "none",
+  optionsParam: (role, functionName, position, problem, maxProperties) => {
+    const options = `the options object (${enOrdinal(position)} parameter) of function ${functionName}`;
+    switch (problem.kind) {
+      case "count":
+        return `In ${role}, ${options} must have at most ${maxProperties} properties.`;
+      case "property":
+        return `In ${role}, property ${problem.key} of ${options} must be ${EN_OPTIONS_VALUE}.`;
+      case "shape":
+        return `In ${role}, ${options} must be an object type with only properties.`;
+    }
+  },
+  paramNotDerived: (
+    role,
+    functionName,
+    position,
+    allowedTypes,
+    maxOptionProperties,
+  ) => {
+    const optionsHint =
+      maxOptionProperties === null
+        ? ""
+        : ` Only the last parameter, from the 2nd on, may instead be an options object with up to ${maxOptionProperties} properties of primitive types.`;
+    return `In ${role}, the ${enOrdinal(position)} parameter of function ${functionName} cannot take this type. Derive parameter types from ${allowedTypes}.${optionsHint}`;
+  },
+  paramTypeAnnotation: (role, subject, position, patterns) =>
+    `In ${role}, the type annotation of the ${enOrdinal(position)} parameter of ${enSubject(subject)} must be ${alternatives(patterns)}.`,
+  propFunctionName: (role, owner, prop, patterns) =>
+    `In ${role}, the function ${enPropOf(owner, prop)} must be named ${alternatives(patterns)}.`,
+  propValue: (role, owner, prop, { arrays, slots, types }) => {
+    const allowed = [
+      "string",
+      "number",
+      "boolean",
+      "a literal",
+      "a template literal",
+      "null",
+      "undefined",
+      ...types,
+    ].join(", ");
+    const arraysHint = arrays ? ", an array of these" : "";
+    const slotsHint =
+      slots.length > 0
+        ? ` Props named ${alternatives(slots)} may also be ReactNode / ReactElement / JSX.Element.`
+        : "";
+    return `In ${role}, the ${enPropOf(owner, prop)} must be ${allowed}, a union of these${arraysHint}, or a function taking only these.${slotsHint}`;
+  },
+  returnFunctionName: (role, functionName, returnedName, patterns) =>
+    `In ${role}, the function ${returnedName} in the object returned by function ${functionName} must be named ${alternatives(patterns)}.`,
+  signature: (role, subject, check, patterns) =>
+    `In ${role}, the ${EN_SIGNATURE[check]} of ${enSubject(subject)} must be ${alternatives(patterns)}.`,
+  statementNotAllowed: (role, allowed) =>
+    `This statement is not allowed at the top level of ${role}. Allowed statements: ${allowed}.`,
+};
+
+const JA_KIND: Record<DeclarationKind, string> = {
+  constant: "定数",
+  function: "関数",
+  type: "型",
+};
+
+const JA_SIGNATURE: Record<SignatureCheck, string> = {
+  annotation: "型注釈",
+  call: "初期値で呼び出す関数",
+  returns: "戻り値の型注釈",
+  satisfies: "初期値の satisfies の型",
+};
+
+const JA_OPTIONS_VALUE =
+  "string / number / boolean・リテラル・null / undefined と、それらの union";
+
+const jaSubject = ({ kind, name }: Subject) => `${JA_KIND[kind]} ${name}`;
+
+const jaDeclaredIn = ({ declaredIn }: PropDescription) =>
+  declaredIn === undefined ? "" : `（${declaredIn} で宣言）`;
+
+const jaPropOf = (owner: Subject) =>
+  owner.kind === "type" ? " のプロパティ" : " の props ";
+
+const jaOptionsProblem = (
+  problem: OptionsParamProblem,
+  maxProperties: number,
+) => {
+  switch (problem.kind) {
+    case "count":
+      return `のプロパティを ${maxProperties} 個までにしてください。`;
+    case "property":
+      return `のプロパティ ${problem.key} の型を ${JA_OPTIONS_VALUE} にしてください。`;
+    case "shape":
+      return "の型を、プロパティだけのオブジェクト型にしてください。";
+  }
+};
+
+const ja: Messages = {
+  declarationNotAllowed: (role, subject, allowed) =>
+    `${role} では${jaSubject(subject)} を宣言できません。宣言できるのは ${allowed} です。`,
+  defaultExportStatement: "export default（識別子のみ）",
+  describeExport: ({ definition, kind, name }) => {
+    const label = name ? `${JA_KIND[kind]} ${name}` : JA_KIND[kind];
+    return definition ? `${label}（定義は ${definition} のみ）` : label;
+  },
+  describeImport: ({ from, names, not, typeOnly }) => {
+    const source = not ? `${from}（${alternatives(not)} を除く）` : from;
+    if (typeOnly) return `${source}（型のみ）`;
+    return names ? `${source}（値は ${alternatives(names)} のみ）` : source;
+  },
+  describeParamType: ({ from, names }) =>
+    names ? `${from} の ${alternatives(names)}` : from,
+  exportNotAllowed: (role, subject, allowed) =>
+    `${role} では${jaSubject(subject)} を export できません。export できるのは ${allowed} です。`,
+  fileNotAllowed: (scope, path, allowed) =>
+    `${scope} に "${path}" は置けません。置けるのは ${allowed.join(", ")} だけです。`,
+  importNameNotAllowed: (role, source, name, allowed) =>
+    `${role} では "${source}" から ${name} を import できません。値で import できるのは ${allowed} です。`,
+  importNotAllowed: (role, source, allowed) =>
+    `${role} では "${source}" を import できません。import できるのは ${allowed} です。`,
+  importTypeOnly: (role, source) =>
+    `${role} では "${source}" から型しか import できません。\`import type\` にしてください。`,
+  kind: JA_KIND,
+  none: "なし",
+  optionsParam: (role, functionName, position, problem, maxProperties) =>
+    `${role} では関数 ${functionName} の第 ${position} 引数（options）${jaOptionsProblem(problem, maxProperties)}`,
+  paramNotDerived: (
+    role,
+    functionName,
+    position,
+    allowedTypes,
+    maxOptionProperties,
+  ) => {
+    const optionsHint =
+      maxOptionProperties === null
+        ? ""
+        : `第 2 引数以降の最後の引数だけは、プリミティブ型のプロパティを ${maxOptionProperties} 個までもつオブジェクト型（options）にもできます。`;
+    return `${role} では関数 ${functionName} の第 ${position} 引数にこの型を受け取れません。引数の型は ${allowedTypes} から導いてください。${optionsHint}`;
+  },
+  paramTypeAnnotation: (role, subject, position, patterns) =>
+    `${role} では${jaSubject(subject)} の第 ${position} 引数の型注釈を ${alternatives(patterns)} にしてください。`,
+  propFunctionName: (role, owner, prop, patterns) =>
+    `${role} では${jaSubject(owner)}${jaPropOf(owner)}の関数 ${prop.name}${jaDeclaredIn(prop)} の名前を ${alternatives(patterns)} にしてください。`,
+  propValue: (role, owner, prop, { arrays, slots, types }) => {
+    const typesHint = types.length > 0 ? `・${alternatives(types)}` : "";
+    const arraysHint = arrays ? "・その配列" : " ";
+    const slotsHint =
+      slots.length > 0
+        ? `名前が ${alternatives(slots)} の props は ReactNode / ReactElement / JSX.Element も受け取れます。`
+        : "";
+    return `${role} では${jaSubject(owner)}${jaPropOf(owner)}の ${prop.name}${jaDeclaredIn(prop)} の型を string / number / boolean・リテラル・テンプレートリテラル・null / undefined${typesHint} と、それらの union${arraysHint}にしてください。関数は引数をその型にしてください。${slotsHint}`;
+  },
+  returnFunctionName: (role, functionName, returnedName, patterns) =>
+    `${role} では関数 ${functionName} が返すオブジェクトの関数 ${returnedName} の名前を ${alternatives(patterns)} にしてください。`,
+  signature: (role, subject, check, patterns) =>
+    `${role} では${jaSubject(subject)} の${JA_SIGNATURE[check]}を ${alternatives(patterns)} にしてください。`,
+  statementNotAllowed: (role, allowed) =>
+    `${role} のトップレベルにはこの文を書けません。書けるのは ${allowed} です。`,
+};
+
+const MESSAGES: Record<Locale, Messages> = { en, ja };
+
+export const messagesFor = (locale: Locale | undefined): Messages =>
+  MESSAGES[locale ?? "en"];
+
+export const LOCALE_SCHEMA = { enum: [...LOCALES], type: "string" } as const;
