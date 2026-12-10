@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Temporary mode: the `file-contract` command checks a project with `file-contract` and `allowed-files` without installing or configuring the plugin there, such as `npx -p eslint -p @typescript-eslint/parser -p eslint-plugin-file-contract file-contract src`.
+
 ## 0.0.1
 
 First release.
