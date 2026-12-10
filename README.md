@@ -215,6 +215,30 @@ The command runs ESLint with only this config: the project's own ESLint config a
 It checks the patterns given (the current directory by default) and exits with 1 when anything is reported, and 2 on errors.
 `--format json` prints ESLint's JSON output.
 
+#### Running oxlint instead of ESLint
+
+Pass `--engine oxlint` to run the same config with oxlint. It needs `oxlint` instead of `eslint` and `@typescript-eslint/parser`:
+
+```sh
+npx -p oxlint -p eslint-plugin-file-contract file-contract --engine oxlint src
+```
+
+```sh
+pnpx --package=oxlint --package=eslint-plugin-file-contract file-contract --engine oxlint src
+```
+
+The command writes an oxlint config to a temporary directory and runs oxlint with it, loading the plugin through `jsPlugins`.
+Only the configured rules run: oxlint's default rules are turned off, and the project's `.oxlintrc.json` and nested configs are not read.
+`complexity`, `maxLines`, `maxLinesPerFunction` and `maxParams` run oxlint's built-in rules of the same names, which take the same options as ESLint's.
+
+It differs from the ESLint engine in a few ways:
+
+- An entry cannot have both rules and `ignores`, since oxlint's overrides have no `ignores`. Narrow its `files` instead. Entries with only `ignores` work as before.
+- oxlint skips files listed in `.gitignore` and `.eslintignore`, and follows inline `eslint-disable` / `oxlint-disable` comments.
+- `--format` takes oxlint's formats, such as `default`, `json` or `unix`.
+
+oxlint is much faster. On a monorepo of about 2,600 TypeScript files, checking the size limits and both `max-*-properties` rules took about 7.8 s with ESLint and 0.6 s with oxlint. The reports were the same, except for 2 files that oxlint skipped through the project's ignore files.
+
 ## Rules
 
 ### `file-contract`

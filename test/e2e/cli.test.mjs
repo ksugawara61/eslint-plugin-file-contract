@@ -36,14 +36,16 @@ const run = (bin, args) => spawn(join(root, "node_modules/.bin", bin), args);
 const sorted = (reports) =>
   reports.toSorted((a, b) => a.join("\n").localeCompare(b.join("\n")));
 
-test("oxlint loads the built plugin through jsPlugins", () => {
-  const { status, stdout } = run("oxlint", ["--format", "json"]);
-  const reports = JSON.parse(stdout).diagnostics.map((diagnostic) => [
+const oxlintReports = (stdout) =>
+  JSON.parse(stdout).diagnostics.map((diagnostic) => [
     diagnostic.filename,
-    diagnostic.code.replace(/^file-contract\((.+)\)$/, "$1"),
+    diagnostic.code.replace(/^(?:file-contract|eslint)\((.+)\)$/, "$1"),
     diagnostic.message,
   ]);
-  assert.deepEqual(sorted(reports), EXPECTED);
+
+test("oxlint loads the built plugin through jsPlugins", () => {
+  const { status, stdout } = run("oxlint", ["--format", "json"]);
+  assert.deepEqual(sorted(oxlintReports(stdout)), EXPECTED);
   assert.equal(status, 1);
 });
 
@@ -104,4 +106,55 @@ test("the temporary mode applies the size limits with ESLint core rules and the 
     ].map((rule) => `src/features/menu/service.ts ${rule}`),
   );
   assert.equal(status, 1);
+});
+
+const LIMIT_RULES = [
+  "complexity",
+  "max-lines",
+  "max-lines-per-function",
+  "max-param-properties",
+  "max-params",
+  "max-return-properties",
+].map((rule) => `src/features/menu/service.ts ${rule}`);
+
+const ruleSet = (reports) =>
+  [...new Set(reports.map(([file, rule]) => `${file} ${rule}`))].toSorted();
+
+test("the temporary mode runs oxlint with --engine oxlint", () => {
+  const cli = join(root, "dist/cli.js");
+  const { status, stdout } = spawn(process.execPath, [
+    cli,
+    "--engine",
+    "oxlint",
+    "--format",
+    "json",
+  ]);
+  assert.deepEqual(sorted(oxlintReports(stdout)), EXPECTED);
+  assert.equal(status, 1);
+});
+
+test("the temporary mode applies the size limits with oxlint's built-in rules", () => {
+  const cli = join(root, "dist/cli.js");
+  const { status, stdout } = spawn(process.execPath, [
+    cli,
+    "--engine",
+    "oxlint",
+    "--config",
+    "limits.config.mjs",
+    "--format",
+    "json",
+  ]);
+  assert.deepEqual(ruleSet(oxlintReports(stdout)), LIMIT_RULES);
+  assert.equal(status, 1);
+});
+
+test("the temporary mode exits with 2 on an unknown engine", () => {
+  const cli = join(root, "dist/cli.js");
+  const { status, stderr } = spawn(process.execPath, [
+    cli,
+    "--engine",
+    "biome",
+  ]);
+  assert.match(stderr, /Unknown engine "biome"/);
+  assert.equal(status, 2);
 });
