@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { AllowedFilesOptions } from "./rules/allowed-files.ts";
 import type { FileContractOptions } from "./rules/file-contract.ts";
+import type { FilesPerDirectoryOptions } from "./rules/files-per-directory.ts";
 
 /**
  * One entry of a temporary config.
@@ -14,6 +15,7 @@ export type TemporaryConfigEntry = {
   allowedFiles?: AllowedFilesOptions;
   fileContract?: FileContractOptions;
   files?: string[];
+  filesPerDirectory?: FilesPerDirectoryOptions;
   ignores?: string[];
 };
 
@@ -29,8 +31,15 @@ const ENTRY_KEYS = new Set([
   "allowedFiles",
   "fileContract",
   "files",
+  "filesPerDirectory",
   "ignores",
 ]);
+
+const RULE_KEYS = [
+  "fileContract",
+  "allowedFiles",
+  "filesPerDirectory",
+] as const;
 
 const LINTED_FILES = ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"];
 
@@ -53,7 +62,7 @@ export const validateTemporaryConfig = (config: unknown): TemporaryConfig => {
     for (const key of Object.keys(entry)) {
       if (!ENTRY_KEYS.has(key)) {
         throw new TypeError(
-          `${at} has an unknown key "${key}". Use files, ignores, fileContract and allowedFiles.`,
+          `${at} has an unknown key "${key}". Use files, ignores, fileContract, allowedFiles and filesPerDirectory.`,
         );
       }
     }
@@ -63,8 +72,7 @@ export const validateTemporaryConfig = (config: unknown): TemporaryConfig => {
     if (entry.ignores !== undefined && !isStringArray(entry.ignores)) {
       throw new TypeError(`${at}.ignores must be an array of globs.`);
     }
-    const hasRule =
-      entry.fileContract !== undefined || entry.allowedFiles !== undefined;
+    const hasRule = RULE_KEYS.some((key) => entry[key] !== undefined);
     if (hasRule && entry.files === undefined) {
       throw new TypeError(
         `${at} needs files, the globs of the files its rules apply to.`,
@@ -72,10 +80,10 @@ export const validateTemporaryConfig = (config: unknown): TemporaryConfig => {
     }
     if (!hasRule && entry.ignores === undefined) {
       throw new TypeError(
-        `${at} needs fileContract or allowedFiles, or only ignores to ignore files.`,
+        `${at} needs fileContract, allowedFiles or filesPerDirectory, or only ignores to ignore files.`,
       );
     }
-    for (const key of ["fileContract", "allowedFiles"] as const) {
+    for (const key of RULE_KEYS) {
       if (entry[key] !== undefined && !isObject(entry[key])) {
         throw new TypeError(`${at}.${key} must be an object.`);
       }
@@ -110,6 +118,12 @@ export const toFlatConfig = (
     }
     if (entry.allowedFiles) {
       rules["file-contract/allowed-files"] = ["error", entry.allowedFiles];
+    }
+    if (entry.filesPerDirectory) {
+      rules["file-contract/files-per-directory"] = [
+        "error",
+        entry.filesPerDirectory,
+      ];
     }
     const flat: FlatConfigEntry = {};
     if (entry.files) flat.files = entry.files;

@@ -10,6 +10,10 @@ describe("validateTemporaryConfig", () => {
         files: ["src/features/**"],
       },
       { fileContract: { role: "service" }, files: ["src/*/service.ts"] },
+      {
+        files: ["src/components/**"],
+        filesPerDirectory: { groups: [{ files: ["*.tsx"], max: 1 }] },
+      },
     ];
     expect(validateTemporaryConfig(config)).toBe(config);
   });
@@ -20,7 +24,10 @@ describe("validateTemporaryConfig", () => {
     [[{ files: ["a"], rules: {} }], 'unknown key "rules"'],
     [[{ files: "src/**", fileContract: { role: "r" } }], "files must be"],
     [[{ fileContract: { role: "r" } }], "config[0] needs files"],
-    [[{ files: ["src/**"] }], "needs fileContract or allowedFiles"],
+    [
+      [{ files: ["src/**"] }],
+      "needs fileContract, allowedFiles or filesPerDirectory",
+    ],
     [
       [{ allowedFiles: [], files: ["src/**"] }],
       "allowedFiles must be an object",
@@ -41,6 +48,7 @@ describe("toFlatConfig", () => {
           allowedFiles: { allowed: ["*"], scope: "src" },
           fileContract: { role: "r" },
           files: ["src/**"],
+          filesPerDirectory: { groups: [{ files: ["*.tsx"], max: 1 }] },
           ignores: ["src/**/*.test.ts"],
         },
       ],
@@ -61,6 +69,10 @@ describe("toFlatConfig", () => {
             { allowed: ["*"], scope: "src" },
           ],
           "file-contract/file-contract": ["error", { role: "r" }],
+          "file-contract/files-per-directory": [
+            "error",
+            { groups: [{ files: ["*.tsx"], max: 1 }] },
+          ],
         },
       },
     ]);
