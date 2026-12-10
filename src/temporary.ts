@@ -6,6 +6,11 @@ import { pathToFileURL } from "node:url";
 import type { AllowedFilesOptions } from "./rules/allowed-files.ts";
 import type { FileContractOptions } from "./rules/file-contract.ts";
 import type { FilesPerDirectoryOptions } from "./rules/files-per-directory.ts";
+import type { MaxParamPropertiesOptions } from "./rules/max-param-properties.ts";
+import type { MaxReturnPropertiesOptions } from "./rules/max-return-properties.ts";
+
+/** Options of an ESLint core rule that takes a number or an object, such as `complexity`. */
+export type CoreLimitOptions = number | Record<string, unknown>;
 
 /**
  * One entry of a temporary config.
@@ -13,10 +18,20 @@ import type { FilesPerDirectoryOptions } from "./rules/files-per-directory.ts";
  */
 export type TemporaryConfigEntry = {
   allowedFiles?: AllowedFilesOptions;
+  /** Options of ESLint's `complexity`. */
+  complexity?: CoreLimitOptions;
   fileContract?: FileContractOptions;
   files?: string[];
   filesPerDirectory?: FilesPerDirectoryOptions;
   ignores?: string[];
+  /** Options of ESLint's `max-lines`. */
+  maxLines?: CoreLimitOptions;
+  /** Options of ESLint's `max-lines-per-function`. */
+  maxLinesPerFunction?: CoreLimitOptions;
+  maxParamProperties?: MaxParamPropertiesOptions;
+  /** Options of ESLint's `max-params`. */
+  maxParams?: CoreLimitOptions;
+  maxReturnProperties?: MaxReturnPropertiesOptions;
 };
 
 export type TemporaryConfig = TemporaryConfigEntry[];
@@ -27,19 +42,26 @@ export const CONFIG_FILES = [
   "file-contract.config.json",
 ];
 
-const ENTRY_KEYS = new Set([
-  "allowedFiles",
-  "fileContract",
-  "files",
-  "filesPerDirectory",
-  "ignores",
-]);
+/** Each rule key of an entry, the rule it turns on, and whether it also takes a number. */
+const RULES = [
+  { key: "fileContract", rule: "file-contract/file-contract" },
+  { key: "allowedFiles", rule: "file-contract/allowed-files" },
+  { key: "filesPerDirectory", rule: "file-contract/files-per-directory" },
+  { key: "maxParamProperties", rule: "file-contract/max-param-properties" },
+  { key: "maxReturnProperties", rule: "file-contract/max-return-properties" },
+  { core: true, key: "complexity", rule: "complexity" },
+  { core: true, key: "maxLines", rule: "max-lines" },
+  { core: true, key: "maxLinesPerFunction", rule: "max-lines-per-function" },
+  { core: true, key: "maxParams", rule: "max-params" },
+] as const satisfies readonly {
+  core?: boolean;
+  key: keyof TemporaryConfigEntry;
+  rule: string;
+}[];
 
-const RULE_KEYS = [
-  "fileContract",
-  "allowedFiles",
-  "filesPerDirectory",
-] as const;
+const RULE_KEYS: readonly string[] = RULES.map(({ key }) => key);
+
+const ENTRY_KEYS = new Set(["files", "ignores", ...RULE_KEYS]);
 
 const LINTED_FILES = ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"];
 
@@ -62,7 +84,7 @@ export const validateTemporaryConfig = (config: unknown): TemporaryConfig => {
     for (const key of Object.keys(entry)) {
       if (!ENTRY_KEYS.has(key)) {
         throw new TypeError(
-          `${at} has an unknown key "${key}". Use files, ignores, fileContract, allowedFiles and filesPerDirectory.`,
+          `${at} has an unknown key "${key}". Use files, ignores, ${RULE_KEYS.join(", ")}.`,
         );
       }
     }
@@ -80,13 +102,16 @@ export const validateTemporaryConfig = (config: unknown): TemporaryConfig => {
     }
     if (!hasRule && entry.ignores === undefined) {
       throw new TypeError(
-        `${at} needs fileContract, allowedFiles or filesPerDirectory, or only ignores to ignore files.`,
+        `${at} needs a rule (${RULE_KEYS.join(", ")}), or only ignores to ignore files.`,
       );
     }
-    for (const key of RULE_KEYS) {
-      if (entry[key] !== undefined && !isObject(entry[key])) {
-        throw new TypeError(`${at}.${key} must be an object.`);
-      }
+    for (const { key, ...rule } of RULES) {
+      const value = entry[key];
+      if (value === undefined || isObject(value)) continue;
+      if ("core" in rule && typeof value === "number") continue;
+      throw new TypeError(
+        `${at}.${key} must be ${"core" in rule ? "a number or an object" : "an object"}.`,
+      );
     }
   });
   return config as TemporaryConfig;
@@ -113,17 +138,8 @@ export const toFlatConfig = (
   },
   ...config.map((entry) => {
     const rules: Record<string, unknown> = {};
-    if (entry.fileContract) {
-      rules["file-contract/file-contract"] = ["error", entry.fileContract];
-    }
-    if (entry.allowedFiles) {
-      rules["file-contract/allowed-files"] = ["error", entry.allowedFiles];
-    }
-    if (entry.filesPerDirectory) {
-      rules["file-contract/files-per-directory"] = [
-        "error",
-        entry.filesPerDirectory,
-      ];
+    for (const { key, rule } of RULES) {
+      if (entry[key] !== undefined) rules[rule] = ["error", entry[key]];
     }
     const flat: FlatConfigEntry = {};
     if (entry.files) flat.files = entry.files;

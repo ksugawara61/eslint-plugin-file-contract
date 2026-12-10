@@ -104,6 +104,17 @@ export type Messages = {
   ) => string;
   statementNotAllowed: (role: string, allowed: string) => string;
   tooManyFiles: (files: string[], max: number, found: string[]) => string;
+  tooManyParamProperties: (
+    functionName: string | undefined,
+    position: number,
+    count: number,
+    max: number,
+  ) => string;
+  tooManyReturnProperties: (
+    functionName: string | undefined,
+    count: number,
+    max: number,
+  ) => string;
 };
 
 const alternatives = (patterns: string[]) => patterns.join(" / ");
@@ -141,6 +152,12 @@ const enPropOf = (owner: Subject, prop: PropDescription) =>
   owner.kind === "type"
     ? `property ${prop.name}${enDeclaredIn(prop)} of type ${owner.name}`
     : `prop ${prop.name}${enDeclaredIn(prop)} of ${enSubject(owner)}`;
+
+const enFunction = (name: string | undefined) =>
+  name === undefined ? "an anonymous function" : `function ${name}`;
+
+const capitalize = (text: string) =>
+  `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 const en: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
@@ -223,6 +240,10 @@ const en: Messages = {
     `This statement is not allowed at the top level of ${role}. Allowed statements: ${allowed}.`,
   tooManyFiles: (files, max, found) =>
     `A directory may hold at most ${max} ${max === 1 ? "file" : "files"} matching ${alternatives(files)}, but this one holds ${found.length}: ${found.join(", ")}.`,
+  tooManyParamProperties: (functionName, position, count, max) =>
+    `The ${enOrdinal(position)} parameter of ${enFunction(functionName)} has ${count} properties, but at most ${max} are allowed. Split the function or the object.`,
+  tooManyReturnProperties: (functionName, count, max) =>
+    `${capitalize(enFunction(functionName))} returns an object with ${count} properties, but at most ${max} are allowed. Split the function or the object.`,
 };
 
 const JA_KIND: Record<DeclarationKind, string> = {
@@ -262,6 +283,9 @@ const jaOptionsProblem = (
       return "の型を、プロパティだけのオブジェクト型にしてください。";
   }
 };
+
+const jaFunction = (name: string | undefined) =>
+  name === undefined ? "無名関数" : `関数 ${name} `;
 
 const ja: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
@@ -326,6 +350,10 @@ const ja: Messages = {
     `${role} のトップレベルにはこの文を書けません。書けるのは ${allowed} です。`,
   tooManyFiles: (files, max, found) =>
     `1 つのディレクトリに置ける ${alternatives(files)} は ${max} 個までですが、${found.length} 個あります: ${found.join(", ")}。`,
+  tooManyParamProperties: (functionName, position, count, max) =>
+    `${jaFunction(functionName)}の第 ${position} 引数のプロパティが ${count} 個あります。上限は ${max} 個です。関数かオブジェクトを分割してください。`,
+  tooManyReturnProperties: (functionName, count, max) =>
+    `${jaFunction(functionName)}が返すオブジェクトのプロパティが ${count} 個あります。上限は ${max} 個です。関数かオブジェクトを分割してください。`,
 };
 
 const MESSAGES: Record<Locale, Messages> = { en, ja };

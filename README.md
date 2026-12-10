@@ -15,13 +15,15 @@ src/features/menu/service.ts
   2:1  error  feature service.ts cannot import "swr". Allowed imports: react, @/libs/**.  file-contract/file-contract
 ```
 
-It has three rules:
+It has five rules:
 
-| Rule                                          | What it allows                                                                                                                                            |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`file-contract`](#file-contract)             | What a file may contain: imports, exports, top-level declarations and side effects. It can also restrict exported signatures, props and returned objects. |
-| [`allowed-files`](#allowed-files)             | Which files may exist under a directory                                                                                                                   |
-| [`files-per-directory`](#files-per-directory) | How many files of each kind one directory may hold                                                                                                        |
+| Rule                                              | What it allows                                                                                                                                            |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`file-contract`](#file-contract)                 | What a file may contain: imports, exports, top-level declarations and side effects. It can also restrict exported signatures, props and returned objects. |
+| [`allowed-files`](#allowed-files)                 | Which files may exist under a directory                                                                                                                   |
+| [`files-per-directory`](#files-per-directory)     | How many files of each kind one directory may hold                                                                                                        |
+| [`max-param-properties`](#max-param-properties)   | How many properties an object parameter may have                                                                                                          |
+| [`max-return-properties`](#max-return-properties) | How many properties the object a function returns may have                                                                                                |
 
 ## Install
 
@@ -132,7 +134,7 @@ export default [
 ```
 
 The option types are exported for configs written in TypeScript:
-`FileContractOptions` and `AllowedFilesOptions`.
+`FileContractOptions`, `AllowedFilesOptions`, `FilesPerDirectoryOptions`, `MaxParamPropertiesOptions` and `MaxReturnPropertiesOptions`.
 
 ### Temporary mode (without installing)
 
@@ -179,8 +181,34 @@ export default [
 ];
 ```
 
-Each entry takes `files`, `ignores`, and the options of [`fileContract`](#file-contract), [`allowedFiles`](#allowed-files) and [`filesPerDirectory`](#files-per-directory).
+Each entry takes `files`, `ignores`, and the options of [`fileContract`](#file-contract), [`allowedFiles`](#allowed-files), [`filesPerDirectory`](#files-per-directory), [`maxParamProperties`](#max-param-properties) and [`maxReturnProperties`](#max-return-properties).
 An entry with only `ignores` ignores those files everywhere.
+
+An entry also takes size limits, which run ESLint's own rules with the options given (a number or an object):
+
+| Key                   | ESLint rule                                                                             | Limits                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `complexity`          | [`complexity`](https://eslint.org/docs/latest/rules/complexity)                         | Cyclomatic complexity of each function, callbacks inside hooks included |
+| `maxLines`            | [`max-lines`](https://eslint.org/docs/latest/rules/max-lines)                           | Lines in a file                                                         |
+| `maxLinesPerFunction` | [`max-lines-per-function`](https://eslint.org/docs/latest/rules/max-lines-per-function) | Lines in a function                                                     |
+| `maxParams`           | [`max-params`](https://eslint.org/docs/latest/rules/max-params)                         | Parameters of a function                                                |
+
+```js
+// file-contract.config.mjs
+export default [
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    complexity: 10,
+    maxLines: { max: 300, skipBlankLines: true, skipComments: true },
+    maxLinesPerFunction: 80,
+    maxParams: 3,
+    maxParamProperties: { max: 7 },
+    maxReturnProperties: { max: 10 },
+  },
+];
+```
+
+With the plugin installed, use oxlint's and ESLint's built-in `complexity`, `max-lines`, `max-lines-per-function` and `max-params` directly; only the two `max-*-properties` rules come from the plugin.
 Globs are relative to the current directory.
 
 The command runs ESLint with only this config: the project's own ESLint config and inline `eslint` comments are ignored.
@@ -357,6 +385,59 @@ A group without `max` has no limit, which lets you exempt files such as tests fr
 Files matching no group are not counted.
 Only files directly in the directory are counted, not those in subdirectories.
 Every file over the limit is reported, including the first one, since the rule cannot tell which file is the extra one.
+
+### `max-param-properties`
+
+Limits how many properties an object parameter may have, such as the props of a component or the options of a hook.
+It checks every function, including callbacks inside hooks such as `useCallback`.
+
+```js
+"file-contract/max-param-properties": ["error", { max: 5 }]
+```
+
+```text
+src/features/menu/index.tsx
+  3:22  error  The 1st parameter of function Menu has 6 properties, but at most 5 are allowed. Split the function or the object.  file-contract/max-param-properties
+```
+
+| Option   | Description                                                      |
+| -------- | ---------------------------------------------------------------- |
+| `max`    | The most properties one object parameter may have. Default: `7`. |
+| `locale` | Message language: `"en"` (default) or `"ja"`.                    |
+
+A parameter counts as the larger of:
+
+- its destructured keys, without the rest element, such as 2 for `({ a, b, ...rest })`;
+- the properties of its type, when it is written inline or declared in the same file. An intersection adds up its parts, a union counts as its largest member, and `Partial`, `Readonly` and `Required` are seen through.
+
+The type of the first parameter is also read from the variable, as in `const Menu: FC<Props> = (props) => ...`.
+Types imported from other files are not resolved and count as 0.
+
+### `max-return-properties`
+
+Limits how many properties the object a function returns may have, such as what a custom hook returns.
+It checks every function on its own, including callbacks inside hooks.
+
+```js
+"file-contract/max-return-properties": ["error", { max: 10 }]
+```
+
+```text
+src/features/menu/service.ts
+  9:10  error  Function useService returns an object with 11 properties, but at most 10 are allowed. Split the function or the object.  file-contract/max-return-properties
+```
+
+| Option   | Description                                                               |
+| -------- | ------------------------------------------------------------------------- |
+| `max`    | The most properties an object a function returns may have. Default: `10`. |
+| `locale` | Message language: `"en"` (default) or `"ja"`.                             |
+
+It counts:
+
+- the properties of each object literal in a `return` or an arrow function's body, where a spread such as `...rest` counts as 1 and nested objects are not counted. `as`, `satisfies` and `!` are seen through;
+- the properties of the return type, when it is written inline or declared in the same file. `Promise<T>` counts as `T`.
+
+An object built in a variable and then returned is not counted unless the return type says so.
 
 ## Example: a feature folder
 

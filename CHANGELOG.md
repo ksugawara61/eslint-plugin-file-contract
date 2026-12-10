@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `max-param-properties`: limits how many properties an object parameter may have, such as the props of a component. The temporary mode takes it as `maxParamProperties`.
+- `max-return-properties`: limits how many properties the object a function returns may have, such as what a custom hook returns. The temporary mode takes it as `maxReturnProperties`.
+- Temporary mode: entries also take `complexity`, `maxLines`, `maxLinesPerFunction` and `maxParams`, which run ESLint's rules of the same names.
+
 ## 0.0.3
 
 - `files-per-directory`: limits how many files of each kind, such as `*.tsx` and `*.stories.tsx`, one directory may hold. The temporary mode takes it as `filesPerDirectory`.
