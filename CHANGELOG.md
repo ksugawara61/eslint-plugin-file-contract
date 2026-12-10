@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.3
+
 - `files-per-directory`: limits how many files of each kind, such as `*.tsx` and `*.stories.tsx`, one directory may hold. The temporary mode takes it as `filesPerDirectory`.
 - TypeScript 7: `propFunctions`, `propValues` and `returnFunctions` work in projects on TypeScript 7 when `@typescript/typescript6` is installed. The `typescript` peer dependency no longer has an upper bound.
 
