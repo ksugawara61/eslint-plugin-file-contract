@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- TypeScript 7: `propFunctions`, `propValues` and `returnFunctions` work in projects on TypeScript 7 when `@typescript/typescript6` is installed. The `typescript` peer dependency no longer has an upper bound.
+
 ## 0.0.2
 
 - Temporary mode: the `file-contract` command checks a project with `file-contract` and `allowed-files` without installing or configuring the plugin there, such as `npx -p eslint -p @typescript-eslint/parser -p eslint-plugin-file-contract file-contract src`.

@@ -30,9 +30,19 @@ npm install --save-dev eslint-plugin-file-contract
 
 Node.js 20.19 or later is required.
 
-Some options read types across files. They need the `typescript` package (5.x or 6.x), which they load only when used:
+Some options read types across files. They need the TypeScript compiler API, which they load only when used:
 `propFunctions`, `propValues` and `returnFunctions`.
-TypeScript 7 (the native port) has no compiler API in the `typescript` package, so it is not supported.
+
+- TypeScript 5.x or 6.x: the `typescript` package is enough.
+- TypeScript 7 (the native port): the `typescript` package has no compiler API.
+  Also install [`@typescript/typescript6`](https://www.npmjs.com/package/@typescript/typescript6), which provides the TypeScript 6 API next to TypeScript 7.
+  The plugin uses it when `typescript` has no compiler API.
+
+  ```sh
+  npm install --save-dev @typescript/typescript6
+  ```
+
+With ESLint, `@typescript-eslint/parser` has its own TypeScript 7 requirements. See [typescript-eslint](https://typescript-eslint.io/) for them.
 
 ## Usage
 
@@ -140,6 +150,7 @@ pnpx --package=eslint --package=@typescript-eslint/parser --package=eslint-plugi
 
 `npx -p` and `pnpx --package` install the packages for this run only.
 Add `-p typescript` (`--package=typescript` with pnpx) when the config uses `propFunctions`, `propValues` or `returnFunctions`.
+In a TypeScript 7 project, add `-p @typescript/typescript6` (`--package=@typescript/typescript6`) instead.
 
 The rules come from `file-contract.config.mjs` (or `.js` / `.json`) in the current directory, or from `--config <path>`.
 Keep it outside the project, such as `--config ../file-contract.config.mjs`, to leave the project untouched.
