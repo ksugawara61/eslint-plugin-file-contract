@@ -123,6 +123,58 @@ export default [
 The option types are exported for configs written in TypeScript:
 `FileContractOptions` and `AllowedFilesOptions`.
 
+### Temporary mode (without installing)
+
+To try the rules on a project that does not have the plugin, or to run a one-off check, use the `file-contract` command.
+It needs no install and no change to the project's lint config:
+
+```sh
+npx -p eslint -p @typescript-eslint/parser -p eslint-plugin-file-contract file-contract src
+```
+
+With pnpm, use `pnpx` (or `pnpm dlx`):
+
+```sh
+pnpx --package=eslint --package=@typescript-eslint/parser --package=eslint-plugin-file-contract file-contract src
+```
+
+`npx -p` and `pnpx --package` install the packages for this run only.
+Add `-p typescript` (`--package=typescript` with pnpx) when the config uses `propFunctions`, `propValues` or `returnFunctions`.
+
+The rules come from `file-contract.config.mjs` (or `.js` / `.json`) in the current directory, or from `--config <path>`.
+Keep it outside the project, such as `--config ../file-contract.config.mjs`, to leave the project untouched.
+
+```js
+// file-contract.config.mjs
+export default [
+  { ignores: ["src/generated/**"] },
+  {
+    files: ["src/features/**"],
+    allowedFiles: {
+      allowed: ["*/index.tsx", "*/service.ts"],
+      scope: "src/features",
+    },
+  },
+  {
+    files: ["src/features/*/service.ts"],
+    fileContract: {
+      role: "feature service.ts",
+      imports: [{ from: "react" }, { from: "@/libs/**" }],
+      exports: [{ kind: "function", name: "use*" }, { kind: "type" }],
+      declarations: ["function", "type"],
+    },
+  },
+];
+```
+
+Each entry takes `files`, `ignores`, and the options of [`fileContract`](#file-contract) and [`allowedFiles`](#allowed-files).
+An entry with only `ignores` ignores those files everywhere.
+Globs are relative to the current directory.
+
+The command runs ESLint with only this config: the project's own ESLint config and inline `eslint` comments are ignored.
+It checks the patterns given (the current directory by default) and exits with 1 when anything is reported, and 2 on errors.
+`--format json` prints ESLint's JSON output.
+
 ## Rules
 
 ### `file-contract`

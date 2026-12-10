@@ -25,14 +25,13 @@ const EXPECTED = [
   ],
 ];
 
-const run = (bin, args) => {
-  const result = spawnSync(join(root, "node_modules/.bin", bin), args, {
-    cwd: fixture,
-    encoding: "utf8",
-  });
+const spawn = (command, args) => {
+  const result = spawnSync(command, args, { cwd: fixture, encoding: "utf8" });
   assert.equal(result.error, undefined);
   return result;
 };
+
+const run = (bin, args) => spawn(join(root, "node_modules/.bin", bin), args);
 
 const sorted = (reports) =>
   reports.toSorted((a, b) => a.join("\n").localeCompare(b.join("\n")));
@@ -48,15 +47,35 @@ test("oxlint loads the built plugin through jsPlugins", () => {
   assert.equal(status, 1);
 });
 
-test("ESLint loads the built plugin through flat config", () => {
-  const { status, stdout } = run("eslint", ["--format", "json", "."]);
-  const reports = JSON.parse(stdout).flatMap((file) =>
+const eslintReports = (stdout) =>
+  JSON.parse(stdout).flatMap((file) =>
     file.messages.map((message) => [
       file.filePath.slice(fixture.length + 1).replaceAll("\\", "/"),
       message.ruleId.replace(/^file-contract\//, ""),
       message.message,
     ]),
   );
-  assert.deepEqual(sorted(reports), EXPECTED);
+
+test("ESLint loads the built plugin through flat config", () => {
+  const { status, stdout } = run("eslint", ["--format", "json", "."]);
+  assert.deepEqual(sorted(eslintReports(stdout)), EXPECTED);
   assert.equal(status, 1);
+});
+
+test("the temporary mode checks a project without an ESLint config for the plugin", () => {
+  const cli = join(root, "dist/cli.js");
+  const { status, stdout } = spawn(process.execPath, [cli, "--format", "json"]);
+  assert.deepEqual(sorted(eslintReports(stdout)), EXPECTED);
+  assert.equal(status, 1);
+});
+
+test("the temporary mode exits with 2 when the config is missing", () => {
+  const cli = join(root, "dist/cli.js");
+  const { status, stderr } = spawn(process.execPath, [
+    cli,
+    "--config",
+    "missing.mjs",
+  ]);
+  assert.match(stderr, /Config file not found/);
+  assert.equal(status, 2);
 });
