@@ -132,8 +132,14 @@ It needs no install and no change to the project's lint config:
 npx -p eslint -p @typescript-eslint/parser -p eslint-plugin-file-contract file-contract src
 ```
 
-`npx -p` installs the packages for this run only.
-Add `-p typescript` when the config uses `propFunctions`, `propValues` or `returnFunctions`.
+With pnpm, use `pnpx` (or `pnpm dlx`):
+
+```sh
+pnpx --package=eslint --package=@typescript-eslint/parser --package=eslint-plugin-file-contract file-contract src
+```
+
+`npx -p` and `pnpx --package` install the packages for this run only.
+Add `-p typescript` (`--package=typescript` with pnpx) when the config uses `propFunctions`, `propValues` or `returnFunctions`.
 
 The rules come from `file-contract.config.mjs` (or `.js` / `.json`) in the current directory, or from `--config <path>`.
 Keep it outside the project, such as `--config ../file-contract.config.mjs`, to leave the project untouched.
