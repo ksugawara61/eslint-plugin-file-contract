@@ -13,7 +13,8 @@ import {
 
 const HELP = `Usage: file-contract [options] [patterns...]
 
-Checks files with file-contract, allowed-files and files-per-directory,
+Checks files with the rules of eslint-plugin-file-contract and the size limits
+complexity, max-lines, max-lines-per-function and max-params,
 without installing or configuring the plugin in the project. Rules come from a temporary config;
 the project's own ESLint config and inline eslint comments are ignored.
 

@@ -14,6 +14,15 @@ describe("validateTemporaryConfig", () => {
         files: ["src/components/**"],
         filesPerDirectory: { groups: [{ files: ["*.tsx"], max: 1 }] },
       },
+      {
+        complexity: 10,
+        files: ["src/**"],
+        maxLines: { max: 300, skipBlankLines: true },
+        maxLinesPerFunction: 80,
+        maxParamProperties: { max: 5 },
+        maxParams: 3,
+        maxReturnProperties: {},
+      },
     ];
     expect(validateTemporaryConfig(config)).toBe(config);
   });
@@ -24,9 +33,14 @@ describe("validateTemporaryConfig", () => {
     [[{ files: ["a"], rules: {} }], 'unknown key "rules"'],
     [[{ files: "src/**", fileContract: { role: "r" } }], "files must be"],
     [[{ fileContract: { role: "r" } }], "config[0] needs files"],
+    [[{ files: ["src/**"] }], "config[0] needs a rule"],
     [
-      [{ files: ["src/**"] }],
-      "needs fileContract, allowedFiles or filesPerDirectory",
+      [{ complexity: "10", files: ["src/**"] }],
+      "complexity must be a number or an object",
+    ],
+    [
+      [{ files: ["src/**"], maxParamProperties: 5 }],
+      "maxParamProperties must be an object",
     ],
     [
       [{ allowedFiles: [], files: ["src/**"] }],
@@ -76,5 +90,35 @@ describe("toFlatConfig", () => {
         },
       },
     ]);
+  });
+});
+
+describe("toFlatConfig with size limits", () => {
+  it("maps the limits to ESLint core rules and the plugin's rules", () => {
+    const [, entry] = toFlatConfig(
+      [
+        {
+          complexity: 10,
+          files: ["src/**"],
+          maxLines: { max: 300 },
+          maxLinesPerFunction: 80,
+          maxParamProperties: { max: 5 },
+          maxParams: 3,
+          maxReturnProperties: { locale: "ja" },
+        },
+      ],
+      { parser: {}, plugin: {} },
+    );
+    expect(entry).toEqual({
+      files: ["src/**"],
+      rules: {
+        complexity: ["error", 10],
+        "file-contract/max-param-properties": ["error", { max: 5 }],
+        "file-contract/max-return-properties": ["error", { locale: "ja" }],
+        "max-lines": ["error", { max: 300 }],
+        "max-lines-per-function": ["error", 80],
+        "max-params": ["error", 3],
+      },
+    });
   });
 });

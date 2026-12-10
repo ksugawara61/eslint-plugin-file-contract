@@ -79,3 +79,29 @@ test("the temporary mode exits with 2 when the config is missing", () => {
   assert.match(stderr, /Config file not found/);
   assert.equal(status, 2);
 });
+
+test("the temporary mode applies the size limits with ESLint core rules and the plugin's rules", () => {
+  const cli = join(root, "dist/cli.js");
+  const { status, stdout } = spawn(process.execPath, [
+    cli,
+    "--config",
+    "limits.config.mjs",
+    "--format",
+    "json",
+  ]);
+  const rules = new Set(
+    eslintReports(stdout).map(([file, rule]) => `${file} ${rule}`),
+  );
+  assert.deepEqual(
+    [...rules].toSorted(),
+    [
+      "complexity",
+      "max-lines",
+      "max-lines-per-function",
+      "max-param-properties",
+      "max-params",
+      "max-return-properties",
+    ].map((rule) => `src/features/menu/service.ts ${rule}`),
+  );
+  assert.equal(status, 1);
+});
