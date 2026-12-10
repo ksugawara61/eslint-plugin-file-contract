@@ -1,6 +1,6 @@
 {
   "name": "eslint-plugin-file-contract",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Declare, per file role, an allowlist of what a file may import, export and declare, and which files may exist. Works with oxlint and ESLint.",
   "keywords": [
     "allowlist",
