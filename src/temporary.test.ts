@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { toFlatConfig, validateTemporaryConfig } from "./temporary.ts";
+import {
+  toFlatConfig,
+  toOxlintConfig,
+  validateTemporaryConfig,
+} from "./temporary.ts";
 
 describe("validateTemporaryConfig", () => {
   it("accepts rule entries and ignore-only entries", () => {
@@ -120,5 +124,66 @@ describe("toFlatConfig with size limits", () => {
         "max-params": ["error", 3],
       },
     });
+  });
+});
+
+describe("toOxlintConfig", () => {
+  const options = { cwd: "/project", pluginPath: "/plugin/index.js" };
+
+  it("turns on only the configured rules, with globs anchored to cwd", () => {
+    expect(
+      toOxlintConfig(
+        [
+          { ignores: ["dist/**", "!dist/keep.ts"] },
+          {
+            complexity: 10,
+            files: ["src/**", "/abs/**"],
+            maxParamProperties: { max: 5 },
+          },
+        ],
+        options,
+      ),
+    ).toEqual({
+      categories: {
+        correctness: "off",
+        nursery: "off",
+        pedantic: "off",
+        perf: "off",
+        restriction: "off",
+        style: "off",
+        suspicious: "off",
+      },
+      ignorePatterns: ["/project/dist/**", "!/project/dist/keep.ts"],
+      jsPlugins: ["/plugin/index.js"],
+      overrides: [
+        {
+          files: ["/project/src/**", "/abs/**"],
+          rules: {
+            complexity: ["error", 10],
+            "file-contract/max-param-properties": ["error", { max: 5 }],
+          },
+        },
+      ],
+      plugins: [],
+    });
+  });
+
+  it("anchors globs to a Windows cwd with forward slashes", () => {
+    const config = toOxlintConfig([{ files: ["src/**"], maxParams: 3 }], {
+      ...options,
+      cwd: "C:\\project\\",
+    });
+    expect(config.overrides).toEqual([
+      { files: ["C:/project/src/**"], rules: { "max-params": ["error", 3] } },
+    ]);
+  });
+
+  it("rejects an entry with both rules and ignores", () => {
+    expect(() =>
+      toOxlintConfig(
+        [{ files: ["src/**"], ignores: ["src/x.ts"], maxParams: 3 }],
+        options,
+      ),
+    ).toThrow("config[0] has both rules and ignores");
   });
 });

@@ -119,6 +119,15 @@ export const validateTemporaryConfig = (config: unknown): TemporaryConfig => {
 
 type FlatConfigEntry = Record<string, unknown>;
 
+/** The rules an entry turns on, as `{ [rule]: ["error", options] }`. */
+const rulesOf = (entry: TemporaryConfigEntry): Record<string, unknown> => {
+  const rules: Record<string, unknown> = {};
+  for (const { key, rule } of RULES) {
+    if (entry[key] !== undefined) rules[rule] = ["error", entry[key]];
+  }
+  return rules;
+};
+
 /**
  * Turns a temporary config into an ESLint flat config that needs nothing from the project:
  * the plugin and the parser are passed in, and inline config comments are ignored.
@@ -137,10 +146,7 @@ export const toFlatConfig = (
     plugins: { "file-contract": plugin },
   },
   ...config.map((entry) => {
-    const rules: Record<string, unknown> = {};
-    for (const { key, rule } of RULES) {
-      if (entry[key] !== undefined) rules[rule] = ["error", entry[key]];
-    }
+    const rules = rulesOf(entry);
     const flat: FlatConfigEntry = {};
     if (entry.files) flat.files = entry.files;
     if (entry.ignores) flat.ignores = entry.ignores;
@@ -180,26 +186,101 @@ export const loadConfigFile = async (path: string): Promise<unknown> => {
   return module.default;
 };
 
+export type Engine = "eslint" | "oxlint";
+
+export const ENGINES: readonly Engine[] = ["eslint", "oxlint"];
+
+const NPX_HINT: Record<Engine, string> = {
+  eslint:
+    "npx -p eslint -p @typescript-eslint/parser -p eslint-plugin-file-contract file-contract",
+  oxlint:
+    "npx -p oxlint -p eslint-plugin-file-contract file-contract --engine oxlint",
+};
+
 /**
- * Imports a package that the temporary mode needs but the project may not have.
+ * Resolves a package that the temporary mode needs but the project may not have.
  * It is looked up next to this plugin first (as with `npx -p`), then in the project.
  */
-export const importPeer = async <T>(name: string, cwd: string): Promise<T> => {
+export const resolvePeer = (
+  name: string,
+  cwd: string,
+  engine: Engine,
+): string => {
   const candidates = [
     () => createRequire(import.meta.url).resolve(name),
     () => createRequire(join(cwd, "package.json")).resolve(name),
   ];
   for (const candidate of candidates) {
-    let path: string;
     try {
-      path = candidate();
+      return candidate();
     } catch {
       continue;
     }
-    return (await import(pathToFileURL(path).href)) as T;
   }
   throw new Error(
-    `The temporary mode needs the \`${name}\` package. Run it with npx, which installs it for this run only:\n` +
-      "  npx -p eslint -p @typescript-eslint/parser -p eslint-plugin-file-contract file-contract",
+    `The temporary mode needs the \`${name.replace(/\/package\.json$/, "")}\` package. Run it with npx, which installs it for this run only:\n` +
+      `  ${NPX_HINT[engine]}`,
   );
+};
+
+export const importPeer = async <T>(name: string, cwd: string): Promise<T> =>
+  (await import(pathToFileURL(resolvePeer(name, cwd, "eslint")).href)) as T;
+
+/** Rules oxlint turns on unless told otherwise, all of which the temporary mode turns off. */
+const OXLINT_CATEGORIES = [
+  "correctness",
+  "nursery",
+  "pedantic",
+  "perf",
+  "restriction",
+  "style",
+  "suspicious",
+] as const;
+
+/** oxlint reads globs relative to its config file, so they are anchored to cwd instead. */
+const anchorGlob = (cwd: string, glob: string): string => {
+  const negated = glob.startsWith("!");
+  const pattern = negated ? glob.slice(1) : glob;
+  const base = cwd.replaceAll("\\", "/").replace(/\/$/, "");
+  const anchored = pattern.startsWith("/") ? pattern : `${base}/${pattern}`;
+  return negated ? `!${anchored}` : anchored;
+};
+
+export type OxlintConfig = Record<string, unknown>;
+
+/**
+ * Turns a temporary config into an oxlint config that turns on only the configured rules.
+ * The plugin is loaded from pluginPath through jsPlugins.
+ * oxlint's overrides have no `ignores`, so only ignore-only entries may use it.
+ */
+export const toOxlintConfig = (
+  config: TemporaryConfig,
+  { cwd, pluginPath }: { cwd: string; pluginPath: string },
+): OxlintConfig => {
+  const anchor = (globs: string[]) =>
+    globs.map((glob) => anchorGlob(cwd, glob));
+  const ignorePatterns: string[] = [];
+  const overrides: Record<string, unknown>[] = [];
+  config.forEach((entry, index) => {
+    const rules = rulesOf(entry);
+    if (Object.keys(rules).length === 0) {
+      ignorePatterns.push(...anchor(entry.ignores ?? []));
+      return;
+    }
+    if (entry.ignores) {
+      throw new TypeError(
+        `config[${index}] has both rules and ignores, which oxlint cannot express. Narrow its files, or run with --engine eslint.`,
+      );
+    }
+    overrides.push({ files: anchor(entry.files ?? []), rules });
+  });
+  return {
+    categories: Object.fromEntries(
+      OXLINT_CATEGORIES.map((category) => [category, "off"]),
+    ),
+    ignorePatterns,
+    jsPlugins: [pluginPath],
+    overrides,
+    plugins: [],
+  };
 };
