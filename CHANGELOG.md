@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.4
+
 - Temporary mode: `--engine oxlint` runs the config with oxlint instead of ESLint, such as `npx -p oxlint -p eslint-plugin-file-contract file-contract --engine oxlint src`.
 
 - `max-param-properties`: limits how many properties an object parameter may have, such as the props of a component. The temporary mode takes it as `maxParamProperties`.
