@@ -25,10 +25,29 @@ Add every new message in English and Japanese.
 
 ## Releasing
 
-1. Update `version` in `package.json` and add an entry to `CHANGELOG.md`.
-2. Merge to `main`, then publish a GitHub release tagged `v<version>`, such as `v0.1.0`.
-3. The `Release` workflow checks that the tag matches `package.json`, runs the checks and publishes to npm with provenance.
+Add every user-facing change to the `## Unreleased` section of `CHANGELOG.md` in the PR that makes it.
 
-The workflow publishes through npm [trusted publishing](https://docs.npmjs.com/trusted-publishers):
-on npmjs.com, add this repository's `release.yml` workflow, with the `npm` environment, as a trusted publisher of the package.
-If npm does not let you add a trusted publisher before the package exists, publish the first version once from your machine with `npm publish --access public`.
+1. On GitHub, run the `Release` workflow from `main` (Actions → Release → Run workflow) and choose `patch`, `minor` or `major`.
+2. The workflow bumps `version` in `package.json`, moves the `## Unreleased` entries under the new version in `CHANGELOG.md`, runs the checks and verifies the packed tarball.
+3. It pushes the release commit and the `v<version>` tag to `main`, stages the package on npm with provenance, and creates the GitHub release.
+4. The staged version is not public yet. Check it, then approve it with 2FA in the **Staged Packages** tab of your npmjs.com account, or with the CLI:
+
+   ```sh
+   npm stage list eslint-plugin-file-contract
+   npm stage approve <stage-id>   # asks for 2FA
+   ```
+
+   Before approving, check that the version and the time match the run you started, and that the changes match the release notes.
+   To look inside, download the staged tarball (Inspect on npmjs.com, or `npm stage download`) and compare it with the previous version.
+
+If a run fails after the tag was pushed, re-run it: it resumes from the tag instead of bumping again.
+
+### npm settings
+
+The workflow publishes through npm [trusted publishing](https://docs.npmjs.com/trusted-publishers) and [staged publishing](https://docs.npmjs.com/cli/commands/npm-stage).
+On npmjs.com, in the package settings:
+
+- Trusted Publisher: GitHub Actions, this repository, workflow `release.yml`, environment `npm`. Under Allowed actions, clear both "Allow npm publish" and "Allow npm dist-tag", so the workflow can only stage.
+- Publishing access: "Require two-factor authentication and disallow tokens".
+
+With these settings, a compromised GitHub account or workflow can at most stage a version; publishing it still needs the maintainer's npm 2FA.

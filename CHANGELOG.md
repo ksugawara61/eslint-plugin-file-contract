@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## Unreleased
 
 First release.
 The rules were extracted from the [curio](https://github.com/ksugawara61/curio) monorepo, where they ran as `curio/file-contract` and `curio/allowed-files`.
