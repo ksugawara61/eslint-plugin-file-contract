@@ -13,8 +13,8 @@ import {
 
 const HELP = `Usage: file-contract [options] [patterns...]
 
-Checks files with file-contract and allowed-files, without installing or
-configuring the plugin in the project. Rules come from a temporary config;
+Checks files with file-contract, allowed-files and files-per-directory,
+without installing or configuring the plugin in the project. Rules come from a temporary config;
 the project's own ESLint config and inline eslint comments are ignored.
 
   npx -p eslint -p @typescript-eslint/parser -p eslint-plugin-file-contract \\

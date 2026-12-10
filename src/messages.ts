@@ -103,6 +103,7 @@ export type Messages = {
     patterns: string[],
   ) => string;
   statementNotAllowed: (role: string, allowed: string) => string;
+  tooManyFiles: (files: string[], max: number, found: string[]) => string;
 };
 
 const alternatives = (patterns: string[]) => patterns.join(" / ");
@@ -220,6 +221,8 @@ const en: Messages = {
     `In ${role}, the ${EN_SIGNATURE[check]} of ${enSubject(subject)} must be ${alternatives(patterns)}.`,
   statementNotAllowed: (role, allowed) =>
     `This statement is not allowed at the top level of ${role}. Allowed statements: ${allowed}.`,
+  tooManyFiles: (files, max, found) =>
+    `A directory may hold at most ${max} ${max === 1 ? "file" : "files"} matching ${alternatives(files)}, but this one holds ${found.length}: ${found.join(", ")}.`,
 };
 
 const JA_KIND: Record<DeclarationKind, string> = {
@@ -321,6 +324,8 @@ const ja: Messages = {
     `${role} では${jaSubject(subject)} の${JA_SIGNATURE[check]}を ${alternatives(patterns)} にしてください。`,
   statementNotAllowed: (role, allowed) =>
     `${role} のトップレベルにはこの文を書けません。書けるのは ${allowed} です。`,
+  tooManyFiles: (files, max, found) =>
+    `1 つのディレクトリに置ける ${alternatives(files)} は ${max} 個までですが、${found.length} 個あります: ${found.join(", ")}。`,
 };
 
 const MESSAGES: Record<Locale, Messages> = { en, ja };

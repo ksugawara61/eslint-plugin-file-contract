@@ -15,12 +15,13 @@ src/features/menu/service.ts
   2:1  error  feature service.ts cannot import "swr". Allowed imports: react, @/libs/**.  file-contract/file-contract
 ```
 
-It has two rules:
+It has three rules:
 
-| Rule                              | What it allows                                                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`file-contract`](#file-contract) | What a file may contain: imports, exports, top-level declarations and side effects. It can also restrict exported signatures, props and returned objects. |
-| [`allowed-files`](#allowed-files) | Which files may exist under a directory                                                                                                                   |
+| Rule                                          | What it allows                                                                                                                                            |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`file-contract`](#file-contract)             | What a file may contain: imports, exports, top-level declarations and side effects. It can also restrict exported signatures, props and returned objects. |
+| [`allowed-files`](#allowed-files)             | Which files may exist under a directory                                                                                                                   |
+| [`files-per-directory`](#files-per-directory) | How many files of each kind one directory may hold                                                                                                        |
 
 ## Install
 
@@ -178,7 +179,7 @@ export default [
 ];
 ```
 
-Each entry takes `files`, `ignores`, and the options of [`fileContract`](#file-contract) and [`allowedFiles`](#allowed-files).
+Each entry takes `files`, `ignores`, and the options of [`fileContract`](#file-contract), [`allowedFiles`](#allowed-files) and [`filesPerDirectory`](#files-per-directory).
 An entry with only `ignores` ignores those files everywhere.
 Globs are relative to the current directory.
 
@@ -315,6 +316,47 @@ Declares the files that may exist under a directory, and reports any other file,
 
 Linters only visit JavaScript and TypeScript files, so other files such as images are not checked.
 Apply the rule to the same directory as `scope`, such as `files: ["src/features/**"]`.
+
+### `files-per-directory`
+
+Limits how many files of each kind one directory may hold.
+Use it when file names alone, such as `Button.tsx`, cannot carry a role the way `index.tsx` does: with at most one `.tsx` per directory, the directory itself names the component.
+
+```js
+{
+  files: ["src/components/**"],
+  rules: {
+    "file-contract/files-per-directory": [
+      "error",
+      {
+        groups: [
+          { files: ["*.test.tsx"] },
+          { files: ["*.stories.tsx"], max: 1 },
+          { files: ["*.tsx"], max: 1 },
+        ],
+      },
+    ],
+  },
+}
+```
+
+With this config, `src/components/button/` may hold `Button.tsx`, `Button.stories.tsx`, any number of `*.test.tsx`, and any `.ts` files, but a second `.tsx` or a second `.stories.tsx` is reported:
+
+```text
+src/components/button/Icon.tsx
+  1:1  error  A directory may hold at most 1 file matching *.tsx, but this one holds 2: Button.tsx, Icon.tsx.  file-contract/files-per-directory
+```
+
+| Option   | Description                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| `groups` | **Required.** Kinds of files, each with `files` (name globs) and `max` (the most one directory may hold). |
+| `locale` | Message language: `"en"` (default) or `"ja"`.                                                             |
+
+Each file name counts toward the **first** group whose `files` it matches, so list narrower groups such as `*.stories.tsx` before wider ones such as `*.tsx`.
+A group without `max` has no limit, which lets you exempt files such as tests from a later group.
+Files matching no group are not counted.
+Only files directly in the directory are counted, not those in subdirectories.
+Every file over the limit is reported, including the first one, since the rule cannot tell which file is the extra one.
 
 ## Example: a feature folder
 
