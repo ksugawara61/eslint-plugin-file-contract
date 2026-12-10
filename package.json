@@ -60,11 +60,15 @@
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
+    "@typescript/typescript6": ">=6.0.0",
     "eslint": ">=9.0.0",
     "oxlint": ">=1.0.0",
-    "typescript": ">=5.0.0 <7.0.0"
+    "typescript": ">=5.0.0"
   },
   "peerDependenciesMeta": {
+    "@typescript/typescript6": {
+      "optional": true
+    },
     "eslint": {
       "optional": true
     },

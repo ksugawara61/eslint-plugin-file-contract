@@ -16,24 +16,52 @@ const compilerOptionsCache = new Map<string, TS.CompilerOptions>();
 
 const sourceFileCache = new Map<string, CachedSourceFile>();
 
-const TYPESCRIPT_REQUIRED =
-  "eslint-plugin-file-contract: the propFunctions, propValues and returnFunctions options need the `typescript` package (>=5.0.0 <7.0.0). Install it as a dev dependency.";
+/** Packages that provide the compiler API, in the order they are tried */
+const COMPILER_API_PACKAGES = ["typescript", "@typescript/typescript6"];
 
-const requireTypeScript = (): Ts => {
-  try {
-    return createRequire(import.meta.url)("typescript") as Ts;
-  } catch (error) {
-    throw new Error(TYPESCRIPT_REQUIRED, { cause: error });
+const TYPESCRIPT_REQUIRED =
+  "eslint-plugin-file-contract: the propFunctions, propValues and returnFunctions options need the TypeScript compiler API. Install `typescript` 5.x or 6.x as a dev dependency, or with TypeScript 7 also install `@typescript/typescript6`.";
+
+type RequireModule = (name: string) => unknown;
+
+const hasCompilerApi = (module: unknown): module is Ts =>
+  typeof (module as Partial<Ts> | undefined)?.createSourceFile === "function";
+
+const describeFound = (found: unknown[]) =>
+  found
+    .map((module) => (module as { version?: unknown }).version)
+    .filter((version) => typeof version === "string")
+    .map((version) => `typescript ${version}`)
+    .join(", ");
+
+/**
+ * Picks the first package with the compiler API.
+ * TypeScript 7 (the native port) ships no compiler API in `typescript`,
+ * so it falls back to `@typescript/typescript6`, which reexports the TypeScript 6 API.
+ */
+export const pickTypeScript = (requireModule: RequireModule): Ts => {
+  const found: unknown[] = [];
+  const errors: unknown[] = [];
+  for (const name of COMPILER_API_PACKAGES) {
+    try {
+      const module = requireModule(name);
+      if (hasCompilerApi(module)) return module;
+      found.push(module);
+    } catch (error) {
+      errors.push(error);
+    }
   }
+  const foundText = describeFound(found);
+  throw new Error(
+    foundText
+      ? `${TYPESCRIPT_REQUIRED} Found ${foundText}, which has no compiler API.`
+      : TYPESCRIPT_REQUIRED,
+    { cause: errors.length === 1 ? errors[0] : new AggregateError(errors) },
+  );
 };
 
 export const loadTypeScript = (): Ts => {
-  typescriptHolder.ts ??= requireTypeScript();
-  if (typeof typescriptHolder.ts.createSourceFile !== "function") {
-    throw new Error(
-      `${TYPESCRIPT_REQUIRED} Found typescript ${typescriptHolder.ts.version}, which has no compiler API.`,
-    );
-  }
+  typescriptHolder.ts ??= pickTypeScript(createRequire(import.meta.url));
   return typescriptHolder.ts;
 };
 
