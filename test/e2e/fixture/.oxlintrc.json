@@ -1,0 +1,73 @@
+{
+  "$schema": "../../../node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "off"
+  },
+  "jsPlugins": ["../../../dist/index.js"],
+  "overrides": [
+    {
+      "files": ["src/**/*.{ts,tsx}"],
+      "rules": {
+        "file-contract/allowed-files": [
+          "error",
+          {
+            "allowed": ["*/index.tsx", "*/service.ts"],
+            "scope": "src/features"
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/*/service.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "declarations": ["function", "type"],
+            "exports": [
+              {
+                "kind": "function",
+                "name": "use*"
+              },
+              {
+                "kind": "type"
+              }
+            ],
+            "imports": [
+              {
+                "from": "react"
+              }
+            ],
+            "role": "feature service.ts"
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/*/index.tsx"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "exports": [
+              {
+                "kind": "function",
+                "propFunctions": ["on*"]
+              }
+            ],
+            "imports": [
+              {
+                "from": "react",
+                "typeOnly": true
+              },
+              {
+                "from": "./service"
+              }
+            ],
+            "role": "feature index.tsx"
+          }
+        ]
+      }
+    }
+  ]
+}

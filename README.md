@@ -1,0 +1,337 @@
+# eslint-plugin-file-contract
+
+Give every file in your project a **role**, and declare per role an allowlist of what the file may contain.
+Anything not on the allowlist is reported.
+
+Most lint rules forbid one thing at a time.
+`file-contract` works the other way around: a role's config lists everything a file **may** import, export and declare.
+So you can read a file's contract straight from the config.
+Every report also prints the allowlist, so a human, or a coding agent, can fix the code from the message alone.
+
+The plugin works with both [oxlint](https://oxc.rs/docs/guide/usage/linter/js-plugins) (as a JS plugin) and [ESLint](https://eslint.org/) (flat config).
+
+```text
+src/features/menu/service.ts
+  2:1  error  feature service.ts cannot import "swr". Allowed imports: react, @/libs/**.  file-contract/file-contract
+```
+
+It has two rules:
+
+| Rule                              | What it allows                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`file-contract`](#file-contract) | What a file may contain: imports, exports, top-level declarations and side effects. It can also restrict exported signatures, props and returned objects. |
+| [`allowed-files`](#allowed-files) | Which files may exist under a directory                                                                                                                   |
+
+## Install
+
+```sh
+npm install --save-dev eslint-plugin-file-contract
+```
+
+Node.js 20.19 or later is required.
+
+Some options read types across files. They need the `typescript` package (5.x or 6.x), which they load only when used:
+`propFunctions`, `propValues` and `returnFunctions`.
+TypeScript 7 (the native port) has no compiler API in the `typescript` package, so it is not supported.
+
+## Usage
+
+### oxlint
+
+```jsonc
+// .oxlintrc.json
+{
+  "jsPlugins": ["eslint-plugin-file-contract"],
+  "overrides": [
+    {
+      "files": ["src/features/**"],
+      "rules": {
+        "file-contract/allowed-files": [
+          "error",
+          {
+            "allowed": ["*/index.tsx", "*/service.ts"],
+            "scope": "src/features",
+          },
+        ],
+      },
+    },
+    {
+      "files": ["src/features/*/service.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "feature service.ts",
+            "imports": [{ "from": "react" }, { "from": "@/libs/**" }],
+            "exports": [
+              { "kind": "function", "name": "use*" },
+              { "kind": "type" },
+            ],
+            "declarations": ["function", "type"],
+          },
+        ],
+      },
+    },
+  ],
+}
+```
+
+### ESLint
+
+Parse TypeScript with [`@typescript-eslint/parser`](https://typescript-eslint.io/packages/parser).
+
+```js
+// eslint.config.js
+import tsParser from "@typescript-eslint/parser";
+import fileContract from "eslint-plugin-file-contract";
+
+export default [
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    languageOptions: {
+      parser: tsParser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    plugins: { "file-contract": fileContract },
+  },
+  {
+    files: ["src/features/**"],
+    rules: {
+      "file-contract/allowed-files": [
+        "error",
+        { allowed: ["*/index.tsx", "*/service.ts"], scope: "src/features" },
+      ],
+    },
+  },
+  {
+    files: ["src/features/*/service.ts"],
+    rules: {
+      "file-contract/file-contract": [
+        "error",
+        {
+          role: "feature service.ts",
+          imports: [{ from: "react" }, { from: "@/libs/**" }],
+          exports: [{ kind: "function", name: "use*" }, { kind: "type" }],
+          declarations: ["function", "type"],
+        },
+      ],
+    },
+  },
+];
+```
+
+The option types are exported for configs written in TypeScript:
+`FileContractOptions` and `AllowedFilesOptions`.
+
+## Rules
+
+### `file-contract`
+
+Declares per role what a file may contain, and reports everything else.
+Use one config entry per role, matched to its files with `files` globs.
+
+| Option          | Description                                                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `role`          | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.             |
+| `imports`       | Modules that may be imported or re-exported. See [imports](#imports).                                                             |
+| `exports`       | Declarations that may be exported. See [exports](#exports).                                                                       |
+| `declarations`  | Kinds of non-exported top-level declarations: `"function"`, `"constant"` and `"type"`.                                            |
+| `defaultExport` | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported. |
+| `sideEffects`   | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`.                                   |
+| `locale`        | Message language: `"en"` (default) or `"ja"`.                                                                                     |
+
+An omitted option allows nothing.
+`let`, `class`, `export *` and value re-exports from another module (`export { a } from "./a"`) are always reported.
+
+#### imports
+
+Each entry allows the modules that match it.
+
+| Field      | Description                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| `from`     | **Required.** A glob for the module specifier, such as `"react"`, `"./schema"` or `"@/libs/**"`. |
+| `not`      | Globs to subtract from `from`.                                                                   |
+| `typeOnly` | When `true`, only `import type` is allowed.                                                      |
+| `names`    | Globs for the names that may be imported as values. Type imports are not restricted.             |
+
+A side-effect import (`import "./polyfill"`) and an import mixing types and values count as value imports.
+
+#### exports
+
+Each entry allows the exported declarations that match it.
+When an export matches several entries, an aspect that any of them leaves open is not checked.
+
+| Field             | Description                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `kind`            | **Required.** `"function"`, `"constant"` or `"type"`.                                                                                |
+| `name`            | A glob for the exported name. Any name when omitted.                                                                                 |
+| `definition`      | A type pattern for the right-hand side of a type alias, such as `"z.infer<typeof *>"`. Interfaces and re-exported types never match. |
+| `annotation`      | Type patterns for the variable's annotation, such as `["FC", "FC<Props>"]`. Variables without one are reported.                      |
+| `satisfies`       | Type patterns for the initializer's `satisfies` type. Initializers without `satisfies` are reported.                                 |
+| `call`            | Patterns for the function the initializer calls, such as `["defineSpec"]`.                                                           |
+| `returns`         | Type patterns for a function's return annotation. Functions without one are reported.                                                |
+| `paramTypes`      | Type patterns for each parameter's annotation. Parameters without one are reported.                                                  |
+| `params`          | Where parameter types must come from. See [params](#params).                                                                         |
+| `optionsParam`    | With `params`, allows the last parameter (from the 2nd on) to be an options object instead. See [params](#params).                   |
+| `returnFunctions` | Name globs for function-valued properties of an object literal the function returns, such as `["handle*"]`. Needs `typescript`.      |
+| `propFunctions`   | Name globs for function-typed props of a component, or function-typed properties of a type, such as `["on*"]`. Needs `typescript`.   |
+| `propValues`      | Restricts the types of a component's props, or a type's properties, to primitives. Needs `typescript`.                               |
+
+#### Patterns
+
+There are two kinds of patterns:
+
+- **Globs** match module specifiers, file paths and names.
+  `*` does not cross `/`, and `**` does.
+  A `*` at the start of a path segment does not match names starting with `.`, so `../**/components/*` with `not: ["**/*/components/*"]` matches only a parent's components.
+- **Type patterns** match the text of a type with whitespace removed, against the whole string.
+  These are `definition`, `annotation`, `satisfies`, `call`, `returns`, `paramTypes` and `propValues.types`.
+  Here `*` matches an identifier, including `.`, such as `FragmentOf<typeof *>`.
+
+Types are not inferred: a declaration without an annotation never matches a type pattern.
+
+#### params
+
+`params` lists the modules, and optionally the type names, that parameter types must be derived from:
+
+```js
+{
+  kind: "function",
+  name: "transform*",
+  params: [
+    { from: "@/libs/graphql", names: ["ResultOf", "VariablesOf"] },
+    { from: "./schema", names: ["*Values"] },
+  ],
+}
+```
+
+Same-file type aliases and type parameter constraints are followed.
+Arrays, `readonly`, indexed access, unions with `null` / `undefined`, and built-in type functions such as `Pick` are checked by their contents.
+Primitives, handwritten types and parameters without annotations are reported.
+
+`optionsParam: { maxProperties: 2 }` also accepts a final options parameter.
+It must be an object type with only properties: a type literal or a same-file alias.
+Each property must be `string`, `number`, `boolean`, a literal, `null` or `undefined`, or a union of these.
+
+#### propFunctions and propValues
+
+A component's props type is taken from the first type argument of the variable's annotation (such as `FC<Props>`), or from the annotation of the function's first parameter.
+On a `kind: "type"` entry, the properties of the type alias or interface are checked instead.
+
+Type literals, intersections, type aliases and `interface` inheritance are followed.
+Imported types are resolved with the nearest `tsconfig.json`.
+`Partial` / `Readonly` / `Required` are checked by their contents, and `Pick` / `Omit` narrow the keys.
+Types from `node_modules`, such as `ComponentProps<typeof Button>`, are not followed.
+
+`propValues` allows `string`, `number`, `boolean`, literals, template literals, `null`, `undefined` and unions of these.
+Functions are allowed when their parameters meet the same condition.
+
+| Field    | Description                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `arrays` | When `true`, arrays of allowed types are allowed too.                                                                    |
+| `slots`  | Name globs, such as `["children", "*Element"]`, for props that may also be `ReactNode`, `ReactElement` or `JSX.Element`. |
+| `types`  | Type patterns, such as `["FragmentOf<typeof *>"]`, that count as primitives.                                             |
+
+#### returnFunctions
+
+Function-valued properties are function expressions, methods, `useCallback` calls, calls to hooks that return functions, and identifiers bound to any of these.
+The setters of `useState` and `useReducer` count too.
+Whether a hook returns a function is decided by reading its definition, resolved with `tsconfig.json`.
+Hooks in `node_modules` are treated as not returning functions.
+
+### `allowed-files`
+
+Declares the files that may exist under a directory, and reports any other file, empty files included.
+`file-contract` decides what a file may contain; `allowed-files` decides whether the file may exist at all.
+
+| Option    | Description                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| `scope`   | **Required.** The directory. The part of each path after `/<scope>/` is matched against `allowed`. |
+| `allowed` | **Required.** Globs relative to `scope`.                                                           |
+| `locale`  | Message language: `"en"` (default) or `"ja"`.                                                      |
+
+Linters only visit JavaScript and TypeScript files, so other files such as images are not checked.
+Apply the rule to the same directory as `scope`, such as `files: ["src/features/**"]`.
+
+## Example: a feature folder
+
+One way to split a feature into files whose roles stay apart.
+The view, the state, and the pure transforms each live in their own file:
+
+```js
+const feature = "src/features/*";
+
+export default [
+  {
+    files: [`${feature}/index.tsx`],
+    rules: {
+      "file-contract/file-contract": [
+        "error",
+        {
+          role: "feature index.tsx",
+          imports: [{ from: "react" }, { from: "@/ui" }, { from: "./service" }],
+          exports: [
+            {
+              kind: "function",
+              annotation: ["FC<Props>"],
+              propFunctions: ["on*"],
+            },
+            { kind: "type", name: "Props" },
+          ],
+          declarations: ["type"],
+        },
+      ],
+    },
+  },
+  {
+    files: [`${feature}/service.ts`],
+    rules: {
+      "file-contract/file-contract": [
+        "error",
+        {
+          role: "feature service.ts",
+          imports: [
+            { from: "react" },
+            { from: "swr" },
+            { from: "./transform" },
+          ],
+          exports: [
+            {
+              kind: "function",
+              name: "useService",
+              returnFunctions: ["handle*"],
+            },
+          ],
+          declarations: ["type"],
+        },
+      ],
+    },
+  },
+  {
+    files: [`${feature}/transform.ts`],
+    rules: {
+      "file-contract/file-contract": [
+        "error",
+        {
+          role: "feature transform.ts",
+          imports: [{ from: "**", typeOnly: true }],
+          exports: [{ kind: "function", name: "transform*" }, { kind: "type" }],
+          declarations: ["constant", "function", "type"],
+        },
+      ],
+    },
+  },
+];
+```
+
+## Messages in Japanese
+
+Set `locale: "ja"` on a rule to get its messages in Japanese:
+
+```text
+feature service.ts では "swr" を import できません。import できるのは react, @/libs/** です。
+```
+
+## License
+
+[MIT](./LICENSE)
