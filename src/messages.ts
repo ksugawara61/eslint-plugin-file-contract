@@ -109,11 +109,13 @@ export type Messages = {
     position: number,
     count: number,
     max: number,
+    role?: string,
   ) => string;
   tooManyReturnProperties: (
     functionName: string | undefined,
     count: number,
     max: number,
+    role?: string,
   ) => string;
 };
 
@@ -158,6 +160,10 @@ const enFunction = (name: string | undefined) =>
 
 const capitalize = (text: string) =>
   `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/** "In role, subject" with a role, and "Subject" without one. */
+const enInRole = (role: string | undefined, subject: string) =>
+  role === undefined ? capitalize(subject) : `In ${role}, ${subject}`;
 
 const en: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
@@ -240,10 +246,12 @@ const en: Messages = {
     `This statement is not allowed at the top level of ${role}. Allowed statements: ${allowed}.`,
   tooManyFiles: (files, max, found) =>
     `A directory may hold at most ${max} ${max === 1 ? "file" : "files"} matching ${alternatives(files)}, but this one holds ${found.length}: ${found.join(", ")}.`,
-  tooManyParamProperties: (functionName, position, count, max) =>
-    `The ${enOrdinal(position)} parameter of ${enFunction(functionName)} has ${count} properties, but at most ${max} are allowed. Split the function or the object.`,
-  tooManyReturnProperties: (functionName, count, max) =>
-    `${capitalize(enFunction(functionName))} returns an object with ${count} properties, but at most ${max} are allowed. Split the function or the object.`,
+  tooManyParamProperties: (functionName, position, count, max, role) => {
+    const subject = `the ${enOrdinal(position)} parameter of ${enFunction(functionName)}`;
+    return `${enInRole(role, subject)} has ${count} properties, but at most ${max} are allowed. Split the function or the object.`;
+  },
+  tooManyReturnProperties: (functionName, count, max, role) =>
+    `${enInRole(role, enFunction(functionName))} returns an object with ${count} properties, but at most ${max} are allowed. Split the function or the object.`,
 };
 
 const JA_KIND: Record<DeclarationKind, string> = {
@@ -286,6 +294,9 @@ const jaOptionsProblem = (
 
 const jaFunction = (name: string | undefined) =>
   name === undefined ? "無名関数" : `関数 ${name} `;
+
+const jaInRole = (role: string | undefined) =>
+  role === undefined ? "" : `${role} では`;
 
 const ja: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
@@ -350,10 +361,10 @@ const ja: Messages = {
     `${role} のトップレベルにはこの文を書けません。書けるのは ${allowed} です。`,
   tooManyFiles: (files, max, found) =>
     `1 つのディレクトリに置ける ${alternatives(files)} は ${max} 個までですが、${found.length} 個あります: ${found.join(", ")}。`,
-  tooManyParamProperties: (functionName, position, count, max) =>
-    `${jaFunction(functionName)}の第 ${position} 引数のプロパティが ${count} 個あります。上限は ${max} 個です。関数かオブジェクトを分割してください。`,
-  tooManyReturnProperties: (functionName, count, max) =>
-    `${jaFunction(functionName)}が返すオブジェクトのプロパティが ${count} 個あります。上限は ${max} 個です。関数かオブジェクトを分割してください。`,
+  tooManyParamProperties: (functionName, position, count, max, role) =>
+    `${jaInRole(role)}${jaFunction(functionName)}の第 ${position} 引数のプロパティが ${count} 個あります。上限は ${max} 個です。関数かオブジェクトを分割してください。`,
+  tooManyReturnProperties: (functionName, count, max, role) =>
+    `${jaInRole(role)}${jaFunction(functionName)}が返すオブジェクトのプロパティが ${count} 個あります。上限は ${max} 個です。関数かオブジェクトを分割してください。`,
 };
 
 const MESSAGES: Record<Locale, Messages> = { en, ja };

@@ -1,5 +1,11 @@
 import type { ESTree } from "@oxlint/plugins";
-import { type FunctionNode, isIdentifier, type Node } from "./ast.ts";
+import {
+  descendants,
+  enclosingFunction,
+  type FunctionNode,
+  isIdentifier,
+  type Node,
+} from "./ast.ts";
 
 /** Type aliases and interfaces declared at the top level of a file, by name. */
 export type LocalTypes = Map<string, Node>;
@@ -97,3 +103,94 @@ export const functionName = (node: FunctionNode): string | undefined => {
       return undefined;
   }
 };
+
+const patternPropertyCount = (pattern: Node): number =>
+  pattern.type === "ObjectPattern"
+    ? pattern.properties.filter((property) => property.type !== "RestElement")
+        .length
+    : 0;
+
+const annotationOf = (pattern: Node): Node | undefined =>
+  pattern.type === "Identifier" || pattern.type === "ObjectPattern"
+    ? (pattern.typeAnnotation?.typeAnnotation ?? undefined)
+    : undefined;
+
+/** `Props` in `const Menu: FC<Props> = (props) => ...`, which types the first parameter. */
+const variableTypeArgument = (node: FunctionNode): Node | undefined => {
+  const { parent } = node;
+  if (parent.type !== "VariableDeclarator" || parent.id.type !== "Identifier") {
+    return undefined;
+  }
+  const type = parent.id.typeAnnotation?.typeAnnotation;
+  return type?.type === "TSTypeReference"
+    ? type.typeArguments?.params[0]
+    : undefined;
+};
+
+export type PropertyCount = { count: number; node: Node };
+
+/**
+ * Counts the properties of each parameter of a function.
+ * A parameter counts as the larger of its destructured keys (without the rest element)
+ * and the properties of its type, when the type is written inline or declared in the same file.
+ */
+export const paramPropertyCounts = (
+  fn: FunctionNode,
+  locals: LocalTypes,
+): PropertyCount[] =>
+  fn.params.map((param, index) => {
+    const pattern =
+      param.type === "AssignmentPattern" ? param.left : (param as Node);
+    const type =
+      annotationOf(pattern) ??
+      (index === 0 ? variableTypeArgument(fn) : undefined);
+    return {
+      count: Math.max(
+        patternPropertyCount(pattern),
+        type ? typePropertyCount(type, locals) : 0,
+      ),
+      node: param as Node,
+    };
+  });
+
+/** Counts the properties of the return type and of an object literal in an arrow function's expression body. */
+export const ownReturnPropertyCounts = (
+  fn: FunctionNode,
+  locals: LocalTypes,
+): PropertyCount[] => {
+  const returnType = fn.returnType?.typeAnnotation;
+  const counts: PropertyCount[] = returnType
+    ? [{ count: typePropertyCount(returnType, locals), node: returnType }]
+    : [];
+  if (fn.type === "ArrowFunctionExpression" && fn.expression) {
+    counts.push(...returnedObjectCount(fn.body as Node));
+  }
+  return counts;
+};
+
+/** Counts the properties of a returned object literal, a spread as 1. */
+export const returnedObjectCount = (value: Node | null): PropertyCount[] => {
+  if (!value) return [];
+  const object = unwrapExpression(value);
+  return object.type === "ObjectExpression"
+    ? [{ count: object.properties.length, node: object }]
+    : [];
+};
+
+/**
+ * Counts the properties of everything a function returns: its return type,
+ * and each object literal it returns, not counting functions nested in it.
+ */
+export const returnPropertyCounts = (
+  fn: FunctionNode,
+  locals: LocalTypes,
+): PropertyCount[] => [
+  ...ownReturnPropertyCounts(fn, locals),
+  ...(fn.body?.type === "BlockStatement"
+    ? descendants(fn.body).flatMap((node) =>
+        node.type === "ReturnStatement" && enclosingFunction(node) === fn
+          ? returnedObjectCount(node.argument)
+          : [],
+      )
+    : []),
+];

@@ -5,17 +5,14 @@ import {
   messagesFor,
   resolveLocale,
 } from "../messages.ts";
-import {
-  enclosingFunction,
-  type FunctionNode,
-  type Node,
-} from "../utils/ast.ts";
+import { enclosingFunction, type FunctionNode } from "../utils/ast.ts";
 import {
   collectLocalTypes,
   functionName,
   type LocalTypes,
-  typePropertyCount,
-  unwrapExpression,
+  ownReturnPropertyCounts,
+  type PropertyCount,
+  returnedObjectCount,
 } from "../utils/object-size.ts";
 
 export type MaxReturnPropertiesOptions = {
@@ -39,32 +36,21 @@ export const maxReturnProperties = defineRule({
       resolveLocale(options?.locale, context.settings),
     );
     let locals: LocalTypes = new Map();
-    const report = (owner: FunctionNode, node: Node, count: number) => {
-      if (count <= max) return;
-      context.report({
-        message: messages.tooManyReturnProperties(
-          functionName(owner),
-          count,
-          max,
-        ),
-        node,
-      });
-    };
-    const checkValue = (owner: FunctionNode, value: Node | null) => {
-      if (!value) return;
-      const object = unwrapExpression(value);
-      if (object.type !== "ObjectExpression") return;
-      report(owner, object, object.properties.length);
-    };
-    const checkFunction = (node: FunctionNode) => {
-      const returnType = node.returnType?.typeAnnotation;
-      if (returnType) {
-        report(node, returnType, typePropertyCount(returnType, locals));
-      }
-      if (node.type === "ArrowFunctionExpression" && node.expression) {
-        checkValue(node, node.body as Node);
+    const report = (owner: FunctionNode, counts: PropertyCount[]) => {
+      for (const { count, node } of counts) {
+        if (count <= max) continue;
+        context.report({
+          message: messages.tooManyReturnProperties(
+            functionName(owner),
+            count,
+            max,
+          ),
+          node,
+        });
       }
     };
+    const checkFunction = (node: FunctionNode) =>
+      report(node, ownReturnPropertyCounts(node, locals));
     return {
       ArrowFunctionExpression: checkFunction,
       FunctionDeclaration: checkFunction,
@@ -74,7 +60,7 @@ export const maxReturnProperties = defineRule({
       },
       ReturnStatement: (node) => {
         const owner = enclosingFunction(node);
-        if (owner) checkValue(owner, node.argument);
+        if (owner) report(owner, returnedObjectCount(node.argument));
       },
     };
   },

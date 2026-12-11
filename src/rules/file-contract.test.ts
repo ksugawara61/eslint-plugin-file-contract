@@ -64,6 +64,23 @@ const transformOptions: Json[] = [
   },
 ];
 
+const sizeOptions: Json[] = [
+  {
+    declarations: ["function", "type"],
+    exports: [
+      {
+        kind: "function",
+        maxParamProperties: 2,
+        maxReturnProperties: 2,
+        name: "use*",
+      },
+      { kind: "function", name: "Menu" },
+      { kind: "type" },
+    ],
+    role: "service.ts",
+  },
+];
+
 const optionsParamTransformOptions: Json[] = [
   {
     declarations: ["function", "type"],
@@ -987,8 +1004,60 @@ runRuleTests("file-contract", fileContract, {
         },
       ],
     },
+    {
+      code: "export const useMenu = ({ a, b, c }: { a: string; b: string; c: string }) => a;",
+      errors: [
+        {
+          message:
+            "In service.ts, the 1st parameter of function useMenu has 3 properties, but at most 2 are allowed. Split the function or the object.",
+        },
+      ],
+      name: "limits the properties of an exported function's object parameter",
+      options: sizeOptions,
+    },
+    {
+      code: "type Result = { a: string; b: string; c: string };\nexport function useMenu(): Result { const [a, setA] = useState(0); return { a, setA, ...rest }; }",
+      errors: [
+        {
+          message:
+            "In service.ts, function useMenu returns an object with 3 properties, but at most 2 are allowed. Split the function or the object.",
+        },
+        {
+          message:
+            "In service.ts, function useMenu returns an object with 3 properties, but at most 2 are allowed. Split the function or the object.",
+        },
+      ],
+      name: "limits the return type and the returned object of an exported function",
+      options: sizeOptions,
+    },
+    {
+      code: "export const useMenu = () => ({ a: 1, b: 2, c: 3 });",
+      errors: [
+        {
+          message:
+            "service.ts では関数 useMenu が返すオブジェクトのプロパティが 3 個あります。上限は 2 個です。関数かオブジェクトを分割してください。",
+        },
+      ],
+      name: "limits an arrow function's expression body, in Japanese",
+      options: [{ ...(sizeOptions[0] as object), locale: "ja" }],
+    },
   ],
   valid: [
+    {
+      code: "export const useMenu = () => { const select = useCallback(() => ({ a: 1, b: 2, c: 3 }), []); return { select }; };",
+      name: "does not limit functions nested in an exported function",
+      options: sizeOptions,
+    },
+    {
+      code: "export const Menu = ({ a, b, c }: { a: string; b: string; c: string }) => ({ a, b, c });",
+      name: "does not limit an export whose entry leaves the size open",
+      options: sizeOptions,
+    },
+    {
+      code: "const helper = ({ a, b, c }: { a: string; b: string; c: string }) => ({ a, b, c });\nexport const useMenu = () => helper;",
+      name: "does not limit functions that are not exported",
+      options: sizeOptions,
+    },
     {
       code: [
         'import { Card } from "../../components/card";',
