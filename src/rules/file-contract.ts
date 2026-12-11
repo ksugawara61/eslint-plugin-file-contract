@@ -13,6 +13,7 @@ import {
   isFunction,
   type Node,
 } from "../utils/ast.ts";
+import { cognitiveComplexity } from "../utils/cognitive-complexity.ts";
 import {
   COMPLEXITY_LIMIT_SCHEMA,
   type ComplexityLimit,
@@ -82,6 +83,8 @@ export type PropValuesEntry = {
 };
 
 export type ExportEntry = SignatureEntry & {
+  /** The highest cognitive complexity the function may have. */
+  cognitiveComplexity?: number;
   /** The highest cyclomatic complexity the function may have. */
   complexity?: ComplexityLimit;
   definition?: string;
@@ -105,6 +108,8 @@ export type FileContractOptions = {
   defaultExport?: boolean;
   exports?: ExportEntry[];
   imports?: ImportEntry[];
+  /** The highest cognitive complexity each function in the file may have, nested ones included. */
+  cognitiveComplexity?: number;
   locale?: Locale;
   /** The most lines the file may have. */
   maxLines?: LineLimit;
@@ -459,7 +464,10 @@ const createPropChecker = (options: FileContractOptions, report: Report) => {
   };
 };
 
-type SizeKey = "maxParamProperties" | "maxReturnProperties";
+type SizeKey =
+  | "cognitiveComplexity"
+  | "maxParamProperties"
+  | "maxReturnProperties";
 
 /** The loosest limit of the matched entries, or null when any of them leaves it open. */
 const sizeLimit = (entries: ExportEntry[], key: SizeKey) => {
@@ -553,19 +561,65 @@ const checkEveryFunctionLines = (
   }
 };
 
+const checkCognitive = (
+  options: FileContractOptions,
+  report: Report,
+  { fn, max, score }: { fn: FunctionNode; max: number; score: number },
+) => {
+  if (score <= max) return;
+  report(
+    fn,
+    messagesFor(options.locale).tooCognitivelyComplex(
+      options.role,
+      functionName(fn),
+      score,
+      max,
+    ),
+  );
+};
+
+/** Limits the cognitive complexity of every function in the file, except exported functions whose entry sets its own limit. */
+const checkEveryFunctionCognitive = (
+  options: FileContractOptions,
+  report: Report,
+  program: ESTree.Program,
+  { cognitive }: Pick<FileScope, "cognitive">,
+) => {
+  const max = options.cognitiveComplexity;
+  if (max === undefined) return;
+  for (const node of descendants(program)) {
+    if (!isFunction(node) || cognitive.checked.has(node)) continue;
+    checkCognitive(options, report, {
+      fn: node,
+      max,
+      score: cognitive.scoreOf(node),
+    });
+  }
+};
+
 const createSizeChecker =
   (options: FileContractOptions, report: Report) =>
   (
     { fn, name }: ExportTarget,
     entries: ExportEntry[],
     {
+      cognitive,
       linesChecked,
       localTypes: locals,
       source,
-    }: Pick<FileScope, "linesChecked" | "localTypes" | "source">,
+    }: Pick<FileScope, "cognitive" | "linesChecked" | "localTypes" | "source">,
   ) => {
     if (!fn) return;
     const messages = messagesFor(options.locale);
+    const maxCognitive = sizeLimit(entries, "cognitiveComplexity");
+    if (maxCognitive !== null) {
+      cognitive.checked.add(fn);
+      checkCognitive(options, report, {
+        fn,
+        max: maxCognitive,
+        score: cognitive.scoreOf(fn),
+      });
+    }
     const complexity = complexityLimit(entries);
     if (complexity !== null) {
       const count = cyclomaticComplexity(fn, complexity.variant);
@@ -775,6 +829,11 @@ type Checker = ReturnType<typeof createChecker>;
 type PropMembersResolver = (owner: PropertyOwner) => PropMember[];
 
 type FileScope = {
+  /** Cognitive complexity of a function, and the exported functions an entry limits. */
+  cognitive: {
+    checked: Set<Node>;
+    scoreOf: (fn: FunctionNode) => number;
+  };
   functionNames: ReadonlySet<string>;
   isFunctionHook: FunctionHookResolver;
   /** Exported functions whose lines an `exports` entry limits. */
@@ -958,8 +1017,8 @@ const collectFunctionNames = (locals: FileScope["locals"]) =>
  * The names of function-valued properties of objects returned by exported functions can be restricted by glob.
  * The names of function-typed props of exported components and properties of exported types can be restricted by glob.
  * The types of those props and properties can be restricted to primitives, their arrays and functions.
- * Exported functions can be limited in how many properties their object parameters and returned objects have, in their lines and in their cyclomatic complexity.
- * The file can be limited in its lines.
+ * Exported functions can be limited in how many properties their object parameters and returned objects have, in their lines and in their cyclomatic and cognitive complexity.
+ * The file can be limited in its lines, and the functions in it in their lines and cognitive complexity.
  */
 export const fileContract = defineRule({
   create: (context) => {
@@ -993,6 +1052,11 @@ export const fileContract = defineRule({
         );
         checkFileLines(options, program, source, report);
         const scope = {
+          cognitive: {
+            checked: new Set<Node>(),
+            scoreOf: (fn: FunctionNode) =>
+              cognitiveComplexity(fn, context.sourceCode.visitorKeys),
+          },
           functionNames: collectFunctionNames(locals),
           isFunctionHook: createHookReturnResolver(
             context.filename,
@@ -1015,6 +1079,7 @@ export const fileContract = defineRule({
           checkStatement(statement, scope, checker);
         }
         checkEveryFunctionLines(options, report, program, scope);
+        checkEveryFunctionCognitive(options, report, program, scope);
       },
     };
   },
@@ -1028,6 +1093,7 @@ export const fileContract = defineRule({
       {
         additionalProperties: false,
         properties: {
+          cognitiveComplexity: { minimum: 0, type: "integer" },
           declarations: { items: DECLARATION_KIND_SCHEMA, type: "array" },
           defaultExport: { type: "boolean" },
           exports: {
@@ -1036,6 +1102,7 @@ export const fileContract = defineRule({
               properties: {
                 annotation: PATTERNS_SCHEMA,
                 call: PATTERNS_SCHEMA,
+                cognitiveComplexity: { minimum: 0, type: "integer" },
                 complexity: COMPLEXITY_LIMIT_SCHEMA,
                 definition: { type: "string" },
                 kind: DECLARATION_KIND_SCHEMA,

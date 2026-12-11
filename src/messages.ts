@@ -103,6 +103,12 @@ export type Messages = {
     patterns: string[],
   ) => string;
   statementNotAllowed: (role: string, allowed: string) => string;
+  tooCognitivelyComplex: (
+    role: string,
+    functionName: string | undefined,
+    complexity: number,
+    max: number,
+  ) => string;
   tooComplex: (
     role: string,
     functionName: string,
@@ -259,6 +265,8 @@ const en: Messages = {
     `This statement is not allowed at the top level of ${role}. Allowed statements: ${allowed}.`,
   tooManyFiles: (files, max, found) =>
     `A directory may hold at most ${max} ${max === 1 ? "file" : "files"} matching ${alternatives(files)}, but this one holds ${found.length}: ${found.join(", ")}.`,
+  tooCognitivelyComplex: (role, functionName, complexity, max) =>
+    `In ${role}, ${enFunction(functionName)} has a cognitive complexity of ${complexity}, but at most ${max} is allowed. Split the function.`,
   tooComplex: (role, functionName, complexity, max) =>
     `In ${role}, function ${functionName} has a complexity of ${complexity}, but at most ${max} is allowed. Split the function.`,
   tooManyFileLines: (role, count, max) =>
@@ -380,6 +388,8 @@ const ja: Messages = {
     `${role} のトップレベルにはこの文を書けません。書けるのは ${allowed} です。`,
   tooManyFiles: (files, max, found) =>
     `1 つのディレクトリに置ける ${alternatives(files)} は ${max} 個までですが、${found.length} 個あります: ${found.join(", ")}。`,
+  tooCognitivelyComplex: (role, functionName, complexity, max) =>
+    `${role} では${jaFunction(functionName)}の認知的複雑度が ${complexity} あります。上限は ${max} です。関数を分割してください。`,
   tooComplex: (role, functionName, complexity, max) =>
     `${role} では関数 ${functionName} の複雑度が ${complexity} あります。上限は ${max} です。関数を分割してください。`,
   tooManyFileLines: (role, count, max) =>
