@@ -1,5 +1,10 @@
 import { defineRule } from "@oxlint/plugins";
-import { type Locale, LOCALE_SCHEMA, messagesFor } from "../messages.ts";
+import {
+  type Locale,
+  LOCALE_SCHEMA,
+  messagesFor,
+  resolveLocale,
+} from "../messages.ts";
 import type { FunctionNode, Node } from "../utils/ast.ts";
 import {
   collectLocalTypes,
@@ -48,7 +53,9 @@ export const maxParamProperties = defineRule({
   create: (context) => {
     const [options] = context.options as [MaxParamPropertiesOptions?];
     const max = options?.max ?? DEFAULT_MAX;
-    const messages = messagesFor(options?.locale);
+    const messages = messagesFor(
+      resolveLocale(options?.locale, context.settings),
+    );
     let locals: LocalTypes = new Map();
     const check = (node: FunctionNode) => {
       node.params.forEach((param, index) => {

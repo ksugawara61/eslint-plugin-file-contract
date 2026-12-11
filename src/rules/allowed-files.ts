@@ -1,5 +1,10 @@
 import { defineRule } from "@oxlint/plugins";
-import { type Locale, LOCALE_SCHEMA, messagesFor } from "../messages.ts";
+import {
+  type Locale,
+  LOCALE_SCHEMA,
+  messagesFor,
+  resolveLocale,
+} from "../messages.ts";
 import { globToRegExp } from "../utils/glob.ts";
 
 export type AllowedFilesOptions = {
@@ -21,8 +26,12 @@ const pathInScope = (filename: string, scope: string): string | null => {
  */
 export const allowedFiles = defineRule({
   create: (context) => {
-    const [options] = context.options as [AllowedFilesOptions?];
-    if (!options) return {};
+    const [rawOptions] = context.options as [AllowedFilesOptions?];
+    if (!rawOptions) return {};
+    const options = {
+      ...rawOptions,
+      locale: resolveLocale(rawOptions.locale, context.settings),
+    };
     const path = pathInScope(context.filename, options.scope);
     if (path === null) return {};
     if (options.allowed.some((glob) => globToRegExp(glob).test(path))) {

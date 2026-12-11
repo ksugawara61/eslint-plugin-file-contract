@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Globs: `*(pattern)` repeats a pattern zero or more times and `+(pattern)` one or more times, with `|` for alternatives, such as `*/*(features/*/)index.tsx` for directories nested to any depth. A `*` or `+` right before `(` now starts such a group instead of matching literally.
+- Locale: `settings["file-contract"].locale` sets the message language for every rule at once. A rule's own `locale` option still wins.
+
 ## 0.0.4
 
 - Temporary mode: `--engine oxlint` runs the config with oxlint instead of ESLint, such as `npx -p oxlint -p eslint-plugin-file-contract file-contract --engine oxlint src`.

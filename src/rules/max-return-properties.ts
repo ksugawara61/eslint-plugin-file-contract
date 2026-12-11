@@ -1,5 +1,10 @@
 import { defineRule } from "@oxlint/plugins";
-import { type Locale, LOCALE_SCHEMA, messagesFor } from "../messages.ts";
+import {
+  type Locale,
+  LOCALE_SCHEMA,
+  messagesFor,
+  resolveLocale,
+} from "../messages.ts";
 import {
   enclosingFunction,
   type FunctionNode,
@@ -30,7 +35,9 @@ export const maxReturnProperties = defineRule({
   create: (context) => {
     const [options] = context.options as [MaxReturnPropertiesOptions?];
     const max = options?.max ?? DEFAULT_MAX;
-    const messages = messagesFor(options?.locale);
+    const messages = messagesFor(
+      resolveLocale(options?.locale, context.settings),
+    );
     let locals: LocalTypes = new Map();
     const report = (owner: FunctionNode, node: Node, count: number) => {
       if (count <= max) return;

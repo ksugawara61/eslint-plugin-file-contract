@@ -67,6 +67,34 @@ runRuleTests("allowed-files", allowedFiles, {
         { allowed: ["**/index.tsx"], locale: "ja", scope: "src/features" },
       ],
     },
+    {
+      code: "export {};",
+      errors: [
+        {
+          message:
+            'src/features に "home/schema.ts" は置けません。置けるのは **/index.tsx だけです。',
+        },
+      ],
+      filename: "/project/src/features/home/schema.ts",
+      name: "reports in Japanese with the shared locale in settings",
+      options: [{ allowed: ["**/index.tsx"], scope: "src/features" }],
+      settings: { "file-contract": { locale: "ja" } },
+    },
+    {
+      code: "export {};",
+      errors: [
+        {
+          message:
+            '"home/schema.ts" is not allowed in src/features. Allowed files: **/index.tsx.',
+        },
+      ],
+      filename: "/project/src/features/home/schema.ts",
+      name: "prefers the locale option over the shared locale in settings",
+      options: [
+        { allowed: ["**/index.tsx"], locale: "en", scope: "src/features" },
+      ],
+      settings: { "file-contract": { locale: "ja" } },
+    },
   ],
   valid: [],
 });
