@@ -277,21 +277,23 @@ A side-effect import (`import "./polyfill"`) and an import mixing types and valu
 Each entry allows the exported declarations that match it.
 When an export matches several entries, an aspect that any of them leaves open is not checked.
 
-| Field             | Description                                                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `kind`            | **Required.** `"function"`, `"constant"` or `"type"`.                                                                                |
-| `name`            | A glob for the exported name. Any name when omitted.                                                                                 |
-| `definition`      | A type pattern for the right-hand side of a type alias, such as `"z.infer<typeof *>"`. Interfaces and re-exported types never match. |
-| `annotation`      | Type patterns for the variable's annotation, such as `["FC", "FC<Props>"]`. Variables without one are reported.                      |
-| `satisfies`       | Type patterns for the initializer's `satisfies` type. Initializers without `satisfies` are reported.                                 |
-| `call`            | Patterns for the function the initializer calls, such as `["defineSpec"]`.                                                           |
-| `returns`         | Type patterns for a function's return annotation. Functions without one are reported.                                                |
-| `paramTypes`      | Type patterns for each parameter's annotation. Parameters without one are reported.                                                  |
-| `params`          | Where parameter types must come from. See [params](#params).                                                                         |
-| `optionsParam`    | With `params`, allows the last parameter (from the 2nd on) to be an options object instead. See [params](#params).                   |
-| `returnFunctions` | Name globs for function-valued properties of an object literal the function returns, such as `["handle*"]`. Needs `typescript`.      |
-| `propFunctions`   | Name globs for function-typed props of a component, or function-typed properties of a type, such as `["on*"]`. Needs `typescript`.   |
-| `propValues`      | Restricts the types of a component's props, or a type's properties, to primitives. Needs `typescript`.                               |
+| Field                 | Description                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `kind`                | **Required.** `"function"`, `"constant"` or `"type"`.                                                                                |
+| `name`                | A glob for the exported name. Any name when omitted.                                                                                 |
+| `definition`          | A type pattern for the right-hand side of a type alias, such as `"z.infer<typeof *>"`. Interfaces and re-exported types never match. |
+| `annotation`          | Type patterns for the variable's annotation, such as `["FC", "FC<Props>"]`. Variables without one are reported.                      |
+| `satisfies`           | Type patterns for the initializer's `satisfies` type. Initializers without `satisfies` are reported.                                 |
+| `call`                | Patterns for the function the initializer calls, such as `["defineSpec"]`.                                                           |
+| `returns`             | Type patterns for a function's return annotation. Functions without one are reported.                                                |
+| `paramTypes`          | Type patterns for each parameter's annotation. Parameters without one are reported.                                                  |
+| `params`              | Where parameter types must come from. See [params](#params).                                                                         |
+| `optionsParam`        | With `params`, allows the last parameter (from the 2nd on) to be an options object instead. See [params](#params).                   |
+| `returnFunctions`     | Name globs for function-valued properties of an object literal the function returns, such as `["handle*"]`. Needs `typescript`.      |
+| `propFunctions`       | Name globs for function-typed props of a component, or function-typed properties of a type, such as `["on*"]`. Needs `typescript`.   |
+| `propValues`          | Restricts the types of a component's props, or a type's properties, to primitives. Needs `typescript`.                               |
+| `maxParamProperties`  | The most properties one object parameter of the function may have. See [size limits](#size-limits).                                  |
+| `maxReturnProperties` | The most properties an object the function returns may have. See [size limits](#size-limits).                                        |
 
 #### Patterns
 
@@ -356,6 +358,29 @@ Function-valued properties are function expressions, methods, `useCallback` call
 The setters of `useState` and `useReducer` count too.
 Whether a hook returns a function is decided by reading its definition, resolved with `tsconfig.json`.
 Hooks in `node_modules` are treated as not returning functions.
+
+#### Size limits
+
+`maxParamProperties` and `maxReturnProperties` put the limits of [`max-param-properties`](#max-param-properties) and [`max-return-properties`](#max-return-properties) on the exported functions of a role, next to the rest of its contract:
+
+```js
+{
+  role: "feature service.ts",
+  exports: [
+    { kind: "function", name: "use*", maxParamProperties: 3, maxReturnProperties: 8 },
+    { kind: "type" },
+  ],
+}
+```
+
+```text
+src/features/menu/service.ts
+  9:10  error  In feature service.ts, function useService returns an object with 9 properties, but at most 8 are allowed. Split the function or the object.  file-contract/file-contract
+```
+
+Properties are counted as those rules count them, but only for the exported function itself: functions nested in it, such as `useCallback` callbacks, and functions that are not exported are not checked.
+When an export matches several entries, the loosest limit applies, and an entry without the key leaves it unchecked.
+Use the two rules instead to limit every function in a file.
 
 ### `allowed-files`
 

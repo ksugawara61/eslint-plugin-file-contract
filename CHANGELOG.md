@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `file-contract`: An `exports` entry takes `maxParamProperties` and `maxReturnProperties`, which limit the properties of the object parameters and returned objects of the exported functions it matches, as `max-param-properties` and `max-return-properties` do for every function.
+
 ## 0.0.5
 
 - Globs: `*(pattern)` repeats a pattern zero or more times and `+(pattern)` one or more times, with `|` for alternatives, such as `*/*(features/*/)index.tsx` for directories nested to any depth. A `*` or `+` right before `(` now starts such a group instead of matching literally.

@@ -14,6 +14,12 @@ import {
 } from "../utils/export-signature.ts";
 import { globToRegExp } from "../utils/glob.ts";
 import { createHookReturnResolver } from "../utils/hook-return.ts";
+import {
+  collectLocalTypes,
+  type LocalTypes,
+  paramPropertyCounts,
+  returnPropertyCounts,
+} from "../utils/object-size.ts";
 import { optionsParamViolations } from "../utils/options-param.ts";
 import {
   createPropMembersResolver,
@@ -56,6 +62,10 @@ export type PropValuesEntry = {
 export type ExportEntry = SignatureEntry & {
   definition?: string;
   kind: DeclarationKind;
+  /** The most properties one object parameter of the function may have. */
+  maxParamProperties?: number;
+  /** The most properties an object the function returns may have. */
+  maxReturnProperties?: number;
   name?: string;
   optionsParam?: OptionsParamEntry;
   params?: ParamTypeEntry[];
@@ -419,6 +429,48 @@ const createPropChecker = (options: FileContractOptions, report: Report) => {
   };
 };
 
+type SizeKey = "maxParamProperties" | "maxReturnProperties";
+
+/** The loosest limit of the matched entries, or null when any of them leaves it open. */
+const sizeLimit = (entries: ExportEntry[], key: SizeKey) => {
+  const limits = entries.map((entry) => entry[key]);
+  return limits.every((limit) => limit !== undefined)
+    ? Math.max(...limits)
+    : null;
+};
+
+const createSizeChecker =
+  (options: FileContractOptions, report: Report) =>
+  ({ fn, name }: ExportTarget, entries: ExportEntry[], locals: LocalTypes) => {
+    if (!fn) return;
+    const messages = messagesFor(options.locale);
+    const maxParams = sizeLimit(entries, "maxParamProperties");
+    if (maxParams !== null) {
+      paramPropertyCounts(fn, locals).forEach(({ count, node }, index) => {
+        if (count <= maxParams) return;
+        report(
+          node,
+          messages.tooManyParamProperties(
+            name,
+            index + 1,
+            count,
+            maxParams,
+            options.role,
+          ),
+        );
+      });
+    }
+    const maxReturns = sizeLimit(entries, "maxReturnProperties");
+    if (maxReturns === null) return;
+    for (const { count, node } of returnPropertyCounts(fn, locals)) {
+      if (count <= maxReturns) continue;
+      report(
+        node,
+        messages.tooManyReturnProperties(name, count, maxReturns, options.role),
+      );
+    }
+  };
+
 const createExportChecker = (
   options: FileContractOptions,
   report: Report,
@@ -433,6 +485,7 @@ const createExportChecker = (
   const checkParams = createParamChecker(options, report);
   const checkReturnFunctions = createReturnFunctionChecker(options, report);
   const checkProps = createPropChecker(options, report);
+  const checkSize = createSizeChecker(options, report);
 
   return (target: ExportTarget, scope: FileScope) => {
     const { definition, kind, name, node } = target;
@@ -461,6 +514,7 @@ const createExportChecker = (
       role: options.role,
       textOf,
     });
+    checkSize(target, entries, scope.localTypes);
     checkProps(
       target,
       {
@@ -582,6 +636,7 @@ type PropMembersResolver = (owner: PropertyOwner) => PropMember[];
 type FileScope = {
   functionNames: ReadonlySet<string>;
   isFunctionHook: FunctionHookResolver;
+  localTypes: LocalTypes;
   locals: ReadonlyMap<string, Declared>;
   propMembersOf: PropMembersResolver;
   types: TypeScope;
@@ -737,6 +792,7 @@ const collectFunctionNames = (locals: FileScope["locals"]) =>
  * The names of function-valued properties of objects returned by exported functions can be restricted by glob.
  * The names of function-typed props of exported components and properties of exported types can be restricted by glob.
  * The types of those props and properties can be restricted to primitives, their arrays and functions.
+ * Exported functions can be limited in how many properties their object parameters and returned objects have.
  */
 export const fileContract = defineRule({
   create: (context) => {
@@ -771,6 +827,7 @@ export const fileContract = defineRule({
             context.filename,
             context.sourceCode.text,
           ),
+          localTypes: collectLocalTypes(program),
           locals,
           propMembersOf: createPropMembersResolver(
             context.filename,
@@ -807,6 +864,8 @@ export const fileContract = defineRule({
                 call: PATTERNS_SCHEMA,
                 definition: { type: "string" },
                 kind: DECLARATION_KIND_SCHEMA,
+                maxParamProperties: { minimum: 0, type: "integer" },
+                maxReturnProperties: { minimum: 0, type: "integer" },
                 name: { type: "string" },
                 optionsParam: {
                   additionalProperties: false,
