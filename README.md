@@ -174,8 +174,23 @@ export default [
     fileContract: {
       role: "feature service.ts",
       imports: [{ from: "react" }, { from: "@/libs/**" }],
-      exports: [{ kind: "function", name: "use*" }, { kind: "type" }],
+      exports: [
+        {
+          kind: "function",
+          name: "use*",
+          complexity: 10,
+          maxLinesPerFunction: {
+            max: 80,
+            skipBlankLines: true,
+            skipComments: true,
+          },
+          maxParamProperties: 3,
+          maxReturnProperties: 10,
+        },
+        { kind: "type" },
+      ],
       declarations: ["function", "type"],
+      maxLines: { max: 300, skipBlankLines: true, skipComments: true },
     },
   },
 ];
@@ -184,9 +199,12 @@ export default [
 Each entry takes `files`, `ignores`, and the options of [`fileContract`](#file-contract), [`allowedFiles`](#allowed-files), [`filesPerDirectory`](#files-per-directory), [`maxParamProperties`](#max-param-properties) and [`maxReturnProperties`](#max-return-properties).
 An entry with only `ignores` ignores those files everywhere.
 
-An entry also takes size limits, which run ESLint's own rules with the options given (a number or an object):
+The size of a role's files and exported functions goes in its contract, as above: see [size limits](#size-limits).
+These limits work the same with ESLint and oxlint, and their messages name the role.
 
-| Key                   | ESLint rule                                                                             | Limits                                                                  |
+To limit every function in the files instead, nested callbacks and non-exported functions included, an entry also takes these keys, which run the linter's own rules with the options given (a number or an object):
+
+| Key                   | Rule                                                                                    | Limits                                                                  |
 | --------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `complexity`          | [`complexity`](https://eslint.org/docs/latest/rules/complexity)                         | Cyclomatic complexity of each function, callbacks inside hooks included |
 | `maxLines`            | [`max-lines`](https://eslint.org/docs/latest/rules/max-lines)                           | Lines in a file                                                         |
@@ -199,7 +217,6 @@ export default [
   {
     files: ["src/**/*.{ts,tsx}"],
     complexity: 10,
-    maxLines: { max: 300, skipBlankLines: true, skipComments: true },
     maxLinesPerFunction: 80,
     maxParams: 3,
     maxParamProperties: { max: 7 },
@@ -208,7 +225,7 @@ export default [
 ];
 ```
 
-With the plugin installed, use oxlint's and ESLint's built-in `complexity`, `max-lines`, `max-lines-per-function` and `max-params` directly; only the two `max-*-properties` rules come from the plugin.
+With the plugin installed, use oxlint's and ESLint's built-in `complexity`, `max-lines`, `max-lines-per-function` and `max-params` directly for this.
 Globs are relative to the current directory.
 
 The command runs ESLint with only this config: the project's own ESLint config and inline `eslint` comments are ignored.
@@ -229,7 +246,7 @@ pnpx --package=oxlint --package=eslint-plugin-file-contract file-contract --engi
 
 The command writes an oxlint config to a temporary directory and runs oxlint with it, loading the plugin through `jsPlugins`.
 Only the configured rules run: oxlint's default rules are turned off, and the project's `.oxlintrc.json` and nested configs are not read.
-`complexity`, `maxLines`, `maxLinesPerFunction` and `maxParams` run oxlint's built-in rules of the same names, which take the same options as ESLint's.
+The limits in a contract run in the plugin, as with ESLint. An entry's own `complexity`, `maxLines`, `maxLinesPerFunction` and `maxParams` run oxlint's built-in rules of the same names, which take the same options as ESLint's.
 
 It differs from the ESLint engine in a few ways:
 
@@ -246,15 +263,17 @@ oxlint is much faster. On a monorepo of about 2,600 TypeScript files, checking t
 Declares per role what a file may contain, and reports everything else.
 Use one config entry per role, matched to its files with `files` globs.
 
-| Option          | Description                                                                                                                       |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `role`          | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.             |
-| `imports`       | Modules that may be imported or re-exported. See [imports](#imports).                                                             |
-| `exports`       | Declarations that may be exported. See [exports](#exports).                                                                       |
-| `declarations`  | Kinds of non-exported top-level declarations: `"function"`, `"constant"` and `"type"`.                                            |
-| `defaultExport` | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported. |
-| `sideEffects`   | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`.                                   |
-| `locale`        | Message language: `"en"` (default) or `"ja"`.                                                                                     |
+| Option                | Description                                                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `role`                | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.             |
+| `imports`             | Modules that may be imported or re-exported. See [imports](#imports).                                                             |
+| `exports`             | Declarations that may be exported. See [exports](#exports).                                                                       |
+| `declarations`        | Kinds of non-exported top-level declarations: `"function"`, `"constant"` and `"type"`.                                            |
+| `defaultExport`       | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported. |
+| `sideEffects`         | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`.                                   |
+| `maxLines`            | The most lines a file may have. See [size limits](#size-limits).                                                                  |
+| `maxLinesPerFunction` | The most lines each function in the file may have. See [size limits](#size-limits).                                               |
+| `locale`              | Message language: `"en"` (default) or `"ja"`.                                                                                     |
 
 An omitted option allows nothing.
 `let`, `class`, `export *` and value re-exports from another module (`export { a } from "./a"`) are always reported.
@@ -292,6 +311,8 @@ When an export matches several entries, an aspect that any of them leaves open i
 | `returnFunctions`     | Name globs for function-valued properties of an object literal the function returns, such as `["handle*"]`. Needs `typescript`.      |
 | `propFunctions`       | Name globs for function-typed props of a component, or function-typed properties of a type, such as `["on*"]`. Needs `typescript`.   |
 | `propValues`          | Restricts the types of a component's props, or a type's properties, to primitives. Needs `typescript`.                               |
+| `complexity`          | The highest cyclomatic complexity of the function. See [size limits](#size-limits).                                                  |
+| `maxLinesPerFunction` | The most lines the function may have. See [size limits](#size-limits).                                                               |
 | `maxParamProperties`  | The most properties one object parameter of the function may have. See [size limits](#size-limits).                                  |
 | `maxReturnProperties` | The most properties an object the function returns may have. See [size limits](#size-limits).                                        |
 
@@ -361,15 +382,23 @@ Hooks in `node_modules` are treated as not returning functions.
 
 #### Size limits
 
-`maxParamProperties` and `maxReturnProperties` put the limits of [`max-param-properties`](#max-param-properties) and [`max-return-properties`](#max-return-properties) on the exported functions of a role, next to the rest of its contract:
+A contract can limit the size of a role's files and exported functions, next to the rest of the contract:
 
 ```js
 {
   role: "feature service.ts",
   exports: [
-    { kind: "function", name: "use*", maxParamProperties: 3, maxReturnProperties: 8 },
+    {
+      kind: "function",
+      name: "use*",
+      complexity: 10,
+      maxLinesPerFunction: 80,
+      maxParamProperties: 3,
+      maxReturnProperties: 8,
+    },
     { kind: "type" },
   ],
+  maxLines: 300,
 }
 ```
 
@@ -378,9 +407,23 @@ src/features/menu/service.ts
   9:10  error  In feature service.ts, function useService returns an object with 9 properties, but at most 8 are allowed. Split the function or the object.  file-contract/file-contract
 ```
 
-Properties are counted as those rules count them, but only for the exported function itself: functions nested in it, such as `useCallback` callbacks, and functions that are not exported are not checked.
+| Option                | Where              | Limits                                                                                                                                       |
+| --------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxLines`            | The contract       | Lines in the file. A number, or `{ max, skipBlankLines, skipComments }` as in [`max-lines`](https://eslint.org/docs/latest/rules/max-lines). |
+| `maxLinesPerFunction` | An `exports` entry | Lines in the function, from its first to its last line. A number, or `{ max, skipBlankLines, skipComments }`.                                |
+| `maxLinesPerFunction` | The contract       | Lines in every function of the file, nested and non-exported ones included. Takes the same values.                                           |
+| `complexity`          | An `exports` entry | Cyclomatic complexity of the function. A number, or `{ max, variant }` with `variant` `"classic"` (default) or `"modified"`.                 |
+| `maxParamProperties`  | An `exports` entry | Properties of each object parameter, counted as [`max-param-properties`](#max-param-properties) counts them.                                 |
+| `maxReturnProperties` | An `exports` entry | Properties of each returned object, counted as [`max-return-properties`](#max-return-properties) counts them.                                |
+
+Complexity is counted as oxlint's `complexity` rule counts it: it starts at 1 and adds 1 for each `if`, conditional expression, `catch`, loop, `&&`, `||`, `??`, logical assignment, default value and `?.`.
+A `switch` adds 1 for each `case` other than `default` in the classic variant, and 1 in all in the modified one.
+With `skipComments`, a line counts as a comment only when it has nothing but comments; with `skipBlankLines`, empty lines are not counted. The empty line after the final line break is never counted.
+
+The limits in an `exports` entry apply only to the exported function itself: functions nested in it, such as `useCallback` callbacks, and functions that are not exported are not checked.
+`maxLinesPerFunction` in the contract covers every function in the file instead, like [`max-lines-per-function`](https://eslint.org/docs/latest/rules/max-lines-per-function); an exported function whose entry sets its own `maxLinesPerFunction` is checked by that entry only.
 When an export matches several entries, the loosest limit applies, and an entry without the key leaves it unchecked.
-Use the two rules instead to limit every function in a file.
+To limit every function in a file, use [`max-param-properties`](#max-param-properties), [`max-return-properties`](#max-return-properties) and the linter's own `complexity` and `max-lines-per-function`.
 
 ### `allowed-files`
 
