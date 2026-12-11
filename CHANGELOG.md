@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `file-contract`: A contract takes `maxLines`, and an `exports` entry takes `maxLinesPerFunction` and `complexity`, to limit the lines of the file and the lines and cyclomatic complexity of the exported functions it matches. Complexity is counted as oxlint's `complexity` rule counts it, and both engines give the same results.
+- Temporary mode: The README puts size limits in the contract, with the entry-level `complexity`, `maxLines`, `maxLinesPerFunction` and `maxParams` kept for limiting every function.
 - `file-contract`: An `exports` entry takes `maxParamProperties` and `maxReturnProperties`, which limit the properties of the object parameters and returned objects of the exported functions it matches, as `max-param-properties` and `max-return-properties` do for every function.
 
 ## 0.0.5

@@ -103,7 +103,20 @@ export type Messages = {
     patterns: string[],
   ) => string;
   statementNotAllowed: (role: string, allowed: string) => string;
+  tooComplex: (
+    role: string,
+    functionName: string,
+    complexity: number,
+    max: number,
+  ) => string;
+  tooManyFileLines: (role: string, count: number, max: number) => string;
   tooManyFiles: (files: string[], max: number, found: string[]) => string;
+  tooManyFunctionLines: (
+    role: string,
+    functionName: string,
+    count: number,
+    max: number,
+  ) => string;
   tooManyParamProperties: (
     functionName: string | undefined,
     position: number,
@@ -246,6 +259,12 @@ const en: Messages = {
     `This statement is not allowed at the top level of ${role}. Allowed statements: ${allowed}.`,
   tooManyFiles: (files, max, found) =>
     `A directory may hold at most ${max} ${max === 1 ? "file" : "files"} matching ${alternatives(files)}, but this one holds ${found.length}: ${found.join(", ")}.`,
+  tooComplex: (role, functionName, complexity, max) =>
+    `In ${role}, function ${functionName} has a complexity of ${complexity}, but at most ${max} is allowed. Split the function.`,
+  tooManyFileLines: (role, count, max) =>
+    `In ${role}, the file has ${count} lines, but at most ${max} are allowed. Split the file.`,
+  tooManyFunctionLines: (role, functionName, count, max) =>
+    `In ${role}, function ${functionName} has ${count} lines, but at most ${max} are allowed. Split the function.`,
   tooManyParamProperties: (functionName, position, count, max, role) => {
     const subject = `the ${enOrdinal(position)} parameter of ${enFunction(functionName)}`;
     return `${enInRole(role, subject)} has ${count} properties, but at most ${max} are allowed. Split the function or the object.`;
@@ -361,6 +380,12 @@ const ja: Messages = {
     `${role} のトップレベルにはこの文を書けません。書けるのは ${allowed} です。`,
   tooManyFiles: (files, max, found) =>
     `1 つのディレクトリに置ける ${alternatives(files)} は ${max} 個までですが、${found.length} 個あります: ${found.join(", ")}。`,
+  tooComplex: (role, functionName, complexity, max) =>
+    `${role} では関数 ${functionName} の複雑度が ${complexity} あります。上限は ${max} です。関数を分割してください。`,
+  tooManyFileLines: (role, count, max) =>
+    `${role} のファイルが ${count} 行あります。上限は ${max} 行です。ファイルを分割してください。`,
+  tooManyFunctionLines: (role, functionName, count, max) =>
+    `${role} では関数 ${functionName} が ${count} 行あります。上限は ${max} 行です。関数を分割してください。`,
   tooManyParamProperties: (functionName, position, count, max, role) =>
     `${jaInRole(role)}${jaFunction(functionName)}の第 ${position} 引数のプロパティが ${count} 個あります。上限は ${max} 個です。関数かオブジェクトを分割してください。`,
   tooManyReturnProperties: (functionName, count, max, role) =>

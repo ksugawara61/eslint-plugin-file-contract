@@ -9,11 +9,27 @@ import {
 } from "../messages.ts";
 import { calleeText, type Node } from "../utils/ast.ts";
 import {
+  COMPLEXITY_LIMIT_SCHEMA,
+  type ComplexityLimit,
+  cyclomaticComplexity,
+  normalizeComplexityLimit,
+} from "../utils/complexity.ts";
+import {
   checkSignature,
   type SignatureEntry,
 } from "../utils/export-signature.ts";
 import { globToRegExp } from "../utils/glob.ts";
 import { createHookReturnResolver } from "../utils/hook-return.ts";
+import {
+  countedLines,
+  fileLineRange,
+  LINE_LIMIT_SCHEMA,
+  type LineLimit,
+  type LineLimitOptions,
+  normalizeLineLimit,
+  type SourceLines,
+  sourceLinesOf,
+} from "../utils/line-count.ts";
 import {
   collectLocalTypes,
   type LocalTypes,
@@ -60,8 +76,12 @@ export type PropValuesEntry = {
 };
 
 export type ExportEntry = SignatureEntry & {
+  /** The highest cyclomatic complexity the function may have. */
+  complexity?: ComplexityLimit;
   definition?: string;
   kind: DeclarationKind;
+  /** The most lines the function may have. */
+  maxLinesPerFunction?: LineLimit;
   /** The most properties one object parameter of the function may have. */
   maxParamProperties?: number;
   /** The most properties an object the function returns may have. */
@@ -80,6 +100,8 @@ export type FileContractOptions = {
   exports?: ExportEntry[];
   imports?: ImportEntry[];
   locale?: Locale;
+  /** The most lines the file may have. */
+  maxLines?: LineLimit;
   role: string;
   sideEffects?: string[];
 };
@@ -439,11 +461,82 @@ const sizeLimit = (entries: ExportEntry[], key: SizeKey) => {
     : null;
 };
 
+/** The loosest line limit of the matched entries, or null when any of them leaves it open. */
+const linesPerFunctionLimit = (entries: ExportEntry[]) => {
+  const limits = entries.map((entry) =>
+    entry.maxLinesPerFunction === undefined
+      ? undefined
+      : normalizeLineLimit(entry.maxLinesPerFunction),
+  );
+  if (limits.some((limit) => limit === undefined)) return null;
+  return (limits as LineLimitOptions[]).reduce((loosest, limit) =>
+    limit.max > loosest.max ? limit : loosest,
+  );
+};
+
+/** The loosest complexity limit of the matched entries, or null when any of them leaves it open. */
+const complexityLimit = (entries: ExportEntry[]) => {
+  const limits = entries.map((entry) =>
+    entry.complexity === undefined
+      ? undefined
+      : normalizeComplexityLimit(entry.complexity),
+  );
+  if (limits.some((limit) => limit === undefined)) return null;
+  return (limits as ReturnType<typeof normalizeComplexityLimit>[]).reduce(
+    (loosest, limit) => (limit.max > loosest.max ? limit : loosest),
+  );
+};
+
+/** The 1-based line of an offset in the file. */
+const lineOfIndex = (source: SourceLines, index: number) => {
+  let low = 0;
+  let high = source.lineStarts.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if ((source.lineStarts[middle] ?? 0) <= index) low = middle;
+    else high = middle - 1;
+  }
+  return low + 1;
+};
+
 const createSizeChecker =
   (options: FileContractOptions, report: Report) =>
-  ({ fn, name }: ExportTarget, entries: ExportEntry[], locals: LocalTypes) => {
+  (
+    { fn, name }: ExportTarget,
+    entries: ExportEntry[],
+    { localTypes: locals, source }: Pick<FileScope, "localTypes" | "source">,
+  ) => {
     if (!fn) return;
     const messages = messagesFor(options.locale);
+    const complexity = complexityLimit(entries);
+    if (complexity !== null) {
+      const count = cyclomaticComplexity(fn, complexity.variant);
+      if (count > complexity.max) {
+        report(
+          fn,
+          messages.tooComplex(options.role, name, count, complexity.max),
+        );
+      }
+    }
+    const lineLimit = linesPerFunctionLimit(entries);
+    if (lineLimit !== null) {
+      const lines = countedLines(
+        source,
+        [lineOfIndex(source, fn.range[0]), lineOfIndex(source, fn.range[1])],
+        lineLimit,
+      ).length;
+      if (lines > lineLimit.max) {
+        report(
+          fn,
+          messages.tooManyFunctionLines(
+            options.role,
+            name,
+            lines,
+            lineLimit.max,
+          ),
+        );
+      }
+    }
     const maxParams = sizeLimit(entries, "maxParamProperties");
     if (maxParams !== null) {
       paramPropertyCounts(fn, locals).forEach(({ count, node }, index) => {
@@ -514,7 +607,7 @@ const createExportChecker = (
       role: options.role,
       textOf,
     });
-    checkSize(target, entries, scope.localTypes);
+    checkSize(target, entries, scope);
     checkProps(
       target,
       {
@@ -639,7 +732,30 @@ type FileScope = {
   localTypes: LocalTypes;
   locals: ReadonlyMap<string, Declared>;
   propMembersOf: PropMembersResolver;
+  source: SourceLines;
   types: TypeScope;
+};
+
+const checkFileLines = (
+  options: FileContractOptions,
+  program: ESTree.Program,
+  source: SourceLines,
+  report: Report,
+) => {
+  if (options.maxLines === undefined) return;
+  const limit = normalizeLineLimit(options.maxLines);
+  const lines = countedLines(source, fileLineRange(source), limit);
+  const firstExcess = lines[limit.max];
+  if (firstExcess === undefined) return;
+  report(
+    program,
+    messagesFor(options.locale).tooManyFileLines(
+      options.role,
+      lines.length,
+      limit.max,
+    ),
+    [source.lineStarts[firstExcess - 1] ?? 0, program.range[1]],
+  );
 };
 
 const checkExportedDeclaration = (
@@ -792,7 +908,8 @@ const collectFunctionNames = (locals: FileScope["locals"]) =>
  * The names of function-valued properties of objects returned by exported functions can be restricted by glob.
  * The names of function-typed props of exported components and properties of exported types can be restricted by glob.
  * The types of those props and properties can be restricted to primitives, their arrays and functions.
- * Exported functions can be limited in how many properties their object parameters and returned objects have.
+ * Exported functions can be limited in how many properties their object parameters and returned objects have, in their lines and in their cyclomatic complexity.
+ * The file can be limited in its lines.
  */
 export const fileContract = defineRule({
   create: (context) => {
@@ -802,25 +919,29 @@ export const fileContract = defineRule({
       ...rawOptions,
       locale: resolveLocale(rawOptions.locale, context.settings),
     };
-    const checker = createChecker(
-      options,
-      (node, message, range) =>
-        context.report(
-          range
-            ? {
-                loc: {
-                  end: context.sourceCode.getLocFromIndex(range[1]),
-                  start: context.sourceCode.getLocFromIndex(range[0]),
-                },
-                message,
-              }
-            : { message, node },
-        ),
-      (node) => context.sourceCode.getText(node),
+    const report: Report = (node, message, range) =>
+      context.report(
+        range
+          ? {
+              loc: {
+                end: context.sourceCode.getLocFromIndex(range[1]),
+                start: context.sourceCode.getLocFromIndex(range[0]),
+              },
+              message,
+            }
+          : { message, node },
+      );
+    const checker = createChecker(options, report, (node) =>
+      context.sourceCode.getText(node),
     );
     return {
       Program: (program) => {
         const locals = collectLocalDeclarations(program);
+        const source = sourceLinesOf(
+          context.sourceCode.text,
+          context.sourceCode.getAllComments(),
+        );
+        checkFileLines(options, program, source, report);
         const scope = {
           functionNames: collectFunctionNames(locals),
           isFunctionHook: createHookReturnResolver(
@@ -833,6 +954,7 @@ export const fileContract = defineRule({
             context.filename,
             context.sourceCode.text,
           ),
+          source,
           types: {
             aliases: collectTypeAliases(locals),
             importedTypes: collectImportedTypes(program),
@@ -862,8 +984,10 @@ export const fileContract = defineRule({
               properties: {
                 annotation: PATTERNS_SCHEMA,
                 call: PATTERNS_SCHEMA,
+                complexity: COMPLEXITY_LIMIT_SCHEMA,
                 definition: { type: "string" },
                 kind: DECLARATION_KIND_SCHEMA,
+                maxLinesPerFunction: LINE_LIMIT_SCHEMA,
                 maxParamProperties: { minimum: 0, type: "integer" },
                 maxReturnProperties: { minimum: 0, type: "integer" },
                 name: { type: "string" },
@@ -922,6 +1046,7 @@ export const fileContract = defineRule({
             type: "array",
           },
           locale: LOCALE_SCHEMA,
+          maxLines: LINE_LIMIT_SCHEMA,
           role: { type: "string" },
           sideEffects: { items: { type: "string" }, type: "array" },
         },

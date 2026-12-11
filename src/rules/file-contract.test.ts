@@ -81,6 +81,19 @@ const sizeOptions: Json[] = [
   },
 ];
 
+const lineOptions = (extra: { [key: string]: Json }): Json[] => [
+  {
+    declarations: ["function", "type"],
+    exports: [
+      { kind: "function", maxLinesPerFunction: 3, name: "use*" },
+      { kind: "function", name: "Menu" },
+      { kind: "type" },
+    ],
+    role: "service.ts",
+    ...extra,
+  },
+];
+
 const optionsParamTransformOptions: Json[] = [
   {
     declarations: ["function", "type"],
@@ -1041,8 +1054,76 @@ runRuleTests("file-contract", fileContract, {
       name: "limits an arrow function's expression body, in Japanese",
       options: [{ ...(sizeOptions[0] as object), locale: "ja" }],
     },
+    {
+      code: "type A = string;\ntype B = string;\ntype C = string;\ntype D = string;",
+      errors: [
+        {
+          line: 4,
+          message:
+            "In service.ts, the file has 4 lines, but at most 3 are allowed. Split the file.",
+        },
+      ],
+      name: "limits the lines of the file from the first line over the limit",
+      options: lineOptions({ maxLines: 3 }),
+    },
+    {
+      code: "// a\ntype A = string;\n\ntype B = string;\n/* b */ type C = string;",
+      errors: [
+        {
+          line: 5,
+          message:
+            "service.ts のファイルが 3 行あります。上限は 2 行です。ファイルを分割してください。",
+        },
+      ],
+      name: "skips blank and comment-only lines, but not lines with code after a comment, in Japanese",
+      options: lineOptions({
+        locale: "ja",
+        maxLines: { max: 2, skipBlankLines: true, skipComments: true },
+      }),
+    },
+    {
+      code: "export const useMenu = () => {\n  const a = 1;\n  return a;\n};",
+      errors: [
+        {
+          line: 1,
+          message:
+            "In service.ts, function useMenu has 4 lines, but at most 3 are allowed. Split the function.",
+        },
+      ],
+      name: "limits the lines of an exported function",
+      options: lineOptions({}),
+    },
   ],
   valid: [
+    {
+      code: "type A = string;\ntype B = string;\ntype C = string;\n",
+      name: "does not count the empty line after the final line break",
+      options: lineOptions({ maxLines: 3 }),
+    },
+    {
+      code: "export function useMenu() {\n\n  // a\n  return 1;\n\n}",
+      name: "skips blank and comment-only lines in a function",
+      options: [
+        {
+          exports: [
+            {
+              kind: "function",
+              maxLinesPerFunction: {
+                max: 3,
+                skipBlankLines: true,
+                skipComments: true,
+              },
+            },
+          ],
+          role: "service.ts",
+        },
+      ],
+    },
+    {
+      code: "const helper = () => {\n  const a = 1;\n  return a;\n};\nexport const Menu = () => {\n  const a = 1;\n  return a;\n};",
+      name: "does not limit functions that are not exported, or exports whose entry leaves the lines open",
+      options: lineOptions({}),
+    },
     {
       code: "export const useMenu = () => { const select = useCallback(() => ({ a: 1, b: 2, c: 3 }), []); return { select }; };",
       name: "does not limit functions nested in an exported function",
