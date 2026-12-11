@@ -1,7 +1,12 @@
 import { readdirSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { defineRule } from "@oxlint/plugins";
-import { type Locale, LOCALE_SCHEMA, messagesFor } from "../messages.ts";
+import {
+  type Locale,
+  LOCALE_SCHEMA,
+  messagesFor,
+  resolveLocale,
+} from "../messages.ts";
 import { globToRegExp } from "../utils/glob.ts";
 
 export type FilesPerDirectoryGroup = {
@@ -33,8 +38,12 @@ const listFiles = (directory: string): string[] => {
  */
 export const filesPerDirectory = defineRule({
   create: (context) => {
-    const [options] = context.options as [FilesPerDirectoryOptions?];
-    if (!options) return {};
+    const [rawOptions] = context.options as [FilesPerDirectoryOptions?];
+    if (!rawOptions) return {};
+    const options = {
+      ...rawOptions,
+      locale: resolveLocale(rawOptions.locale, context.settings),
+    };
     const filename = context.filename.replaceAll("\\", "/");
     const matchers = options.groups.map((group) =>
       group.files.map((glob) => globToRegExp(glob)),

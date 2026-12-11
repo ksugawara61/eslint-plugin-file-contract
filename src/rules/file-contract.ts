@@ -5,6 +5,7 @@ import {
   LOCALE_SCHEMA,
   type Messages,
   messagesFor,
+  resolveLocale,
 } from "../messages.ts";
 import { calleeText, type Node } from "../utils/ast.ts";
 import {
@@ -739,8 +740,12 @@ const collectFunctionNames = (locals: FileScope["locals"]) =>
  */
 export const fileContract = defineRule({
   create: (context) => {
-    const [options] = context.options as [FileContractOptions?];
-    if (!options) return {};
+    const [rawOptions] = context.options as [FileContractOptions?];
+    if (!rawOptions) return {};
+    const options = {
+      ...rawOptions,
+      locale: resolveLocale(rawOptions.locale, context.settings),
+    };
     const checker = createChecker(
       options,
       (node, message, range) =>

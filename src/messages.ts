@@ -362,3 +362,21 @@ export const messagesFor = (locale: Locale | undefined): Messages =>
   MESSAGES[locale ?? "en"];
 
 export const LOCALE_SCHEMA = { enum: [...LOCALES], type: "string" } as const;
+
+const isLocale = (value: unknown): value is Locale =>
+  LOCALES.includes(value as Locale);
+
+/**
+ * The locale for a rule: its own `locale` option, or else
+ * `settings["file-contract"].locale` shared by every rule of the plugin.
+ */
+export const resolveLocale = (
+  optionLocale: Locale | undefined,
+  settings: unknown,
+): Locale | undefined => {
+  if (optionLocale) return optionLocale;
+  const shared = (settings as Record<string, unknown> | undefined)?.[
+    "file-contract"
+  ] as Record<string, unknown> | undefined;
+  return isLocale(shared?.locale) ? shared.locale : undefined;
+};

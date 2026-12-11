@@ -300,6 +300,8 @@ There are two kinds of patterns:
 - **Globs** match module specifiers, file paths and names.
   `*` does not cross `/`, and `**` does.
   A `*` at the start of a path segment does not match names starting with `.`, so `../**/components/*` with `not: ["**/*/components/*"]` matches only a parent's components.
+  `*(pattern)` repeats a pattern zero or more times and `+(pattern)` one or more times, and `|` separates alternatives inside, such as `*(features/*/|widgets/*/)`.
+  Unlike `**`, a repeated pattern keeps the structure of each level; see [nested directories](#nested-directories).
 - **Type patterns** match the text of a type with whitespace removed, against the whole string.
   These are `definition`, `annotation`, `satisfies`, `call`, `returns`, `paramTypes` and `propValues.types`.
   Here `*` matches an identifier, including `.`, such as `FragmentOf<typeof *>`.
@@ -368,6 +370,30 @@ Declares the files that may exist under a directory, and reports any other file,
 
 Linters only visit JavaScript and TypeScript files, so other files such as images are not checked.
 Apply the rule to the same directory as `scope`, such as `files: ["src/features/**"]`.
+
+#### Nested directories
+
+When a directory may nest copies of itself to any depth, repeat the nesting with `*(pattern)` instead of listing each depth:
+
+```js
+{
+  files: ["src/features/**"],
+  rules: {
+    "file-contract/allowed-files": [
+      "error",
+      {
+        scope: "src/features",
+        allowed: ["*/*(features/*/)index.tsx", "*/*(features/*/)service.ts"],
+      },
+    ],
+  },
+}
+```
+
+This allows `home/index.tsx`, `home/features/list/index.tsx`, `home/features/list/features/item/index.tsx` and so on, but not `home/parts/index.tsx`.
+`**/index.tsx` would allow that one too.
+
+Since `allowed-files` then decides where files may sit, the `files` of the entries that give each role its contract can use `**` for the depth, such as `src/features/*/**/features/*/index.tsx` for every nested `index.tsx`.
 
 ### `files-per-directory`
 
@@ -536,7 +562,14 @@ export default [
 
 ## Messages in Japanese
 
-Set `locale: "ja"` on a rule to get its messages in Japanese:
+Set `locale: "ja"` on a rule to get its messages in Japanese.
+To set it once for every rule of the plugin, use `settings`; a rule's own `locale` option still wins.
+
+```json
+{
+  "settings": { "file-contract": { "locale": "ja" } }
+}
+```
 
 ```text
 feature service.ts では "swr" を import できません。import できるのは react, @/libs/** です。
