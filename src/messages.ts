@@ -113,7 +113,7 @@ export type Messages = {
   tooManyFiles: (files: string[], max: number, found: string[]) => string;
   tooManyFunctionLines: (
     role: string,
-    functionName: string,
+    functionName: string | undefined,
     count: number,
     max: number,
   ) => string;
@@ -264,7 +264,7 @@ const en: Messages = {
   tooManyFileLines: (role, count, max) =>
     `In ${role}, the file has ${count} lines, but at most ${max} are allowed. Split the file.`,
   tooManyFunctionLines: (role, functionName, count, max) =>
-    `In ${role}, function ${functionName} has ${count} lines, but at most ${max} are allowed. Split the function.`,
+    `In ${role}, ${enFunction(functionName)} has ${count} lines, but at most ${max} are allowed. Split the function.`,
   tooManyParamProperties: (functionName, position, count, max, role) => {
     const subject = `the ${enOrdinal(position)} parameter of ${enFunction(functionName)}`;
     return `${enInRole(role, subject)} has ${count} properties, but at most ${max} are allowed. Split the function or the object.`;
@@ -385,7 +385,7 @@ const ja: Messages = {
   tooManyFileLines: (role, count, max) =>
     `${role} のファイルが ${count} 行あります。上限は ${max} 行です。ファイルを分割してください。`,
   tooManyFunctionLines: (role, functionName, count, max) =>
-    `${role} では関数 ${functionName} が ${count} 行あります。上限は ${max} 行です。関数を分割してください。`,
+    `${role} では${jaFunction(functionName)}が ${count} 行あります。上限は ${max} 行です。関数を分割してください。`,
   tooManyParamProperties: (functionName, position, count, max, role) =>
     `${jaInRole(role)}${jaFunction(functionName)}の第 ${position} 引数のプロパティが ${count} 個あります。上限は ${max} 個です。関数かオブジェクトを分割してください。`,
   tooManyReturnProperties: (functionName, count, max, role) =>

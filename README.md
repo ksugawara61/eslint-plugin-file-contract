@@ -263,16 +263,17 @@ oxlint is much faster. On a monorepo of about 2,600 TypeScript files, checking t
 Declares per role what a file may contain, and reports everything else.
 Use one config entry per role, matched to its files with `files` globs.
 
-| Option          | Description                                                                                                                       |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `role`          | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.             |
-| `imports`       | Modules that may be imported or re-exported. See [imports](#imports).                                                             |
-| `exports`       | Declarations that may be exported. See [exports](#exports).                                                                       |
-| `declarations`  | Kinds of non-exported top-level declarations: `"function"`, `"constant"` and `"type"`.                                            |
-| `defaultExport` | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported. |
-| `sideEffects`   | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`.                                   |
-| `maxLines`      | The most lines a file may have. See [size limits](#size-limits).                                                                  |
-| `locale`        | Message language: `"en"` (default) or `"ja"`.                                                                                     |
+| Option                | Description                                                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `role`                | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.             |
+| `imports`             | Modules that may be imported or re-exported. See [imports](#imports).                                                             |
+| `exports`             | Declarations that may be exported. See [exports](#exports).                                                                       |
+| `declarations`        | Kinds of non-exported top-level declarations: `"function"`, `"constant"` and `"type"`.                                            |
+| `defaultExport`       | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported. |
+| `sideEffects`         | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`.                                   |
+| `maxLines`            | The most lines a file may have. See [size limits](#size-limits).                                                                  |
+| `maxLinesPerFunction` | The most lines each function in the file may have. See [size limits](#size-limits).                                               |
+| `locale`              | Message language: `"en"` (default) or `"ja"`.                                                                                     |
 
 An omitted option allows nothing.
 `let`, `class`, `export *` and value re-exports from another module (`export { a } from "./a"`) are always reported.
@@ -410,6 +411,7 @@ src/features/menu/service.ts
 | --------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `maxLines`            | The contract       | Lines in the file. A number, or `{ max, skipBlankLines, skipComments }` as in [`max-lines`](https://eslint.org/docs/latest/rules/max-lines). |
 | `maxLinesPerFunction` | An `exports` entry | Lines in the function, from its first to its last line. A number, or `{ max, skipBlankLines, skipComments }`.                                |
+| `maxLinesPerFunction` | The contract       | Lines in every function of the file, nested and non-exported ones included. Takes the same values.                                           |
 | `complexity`          | An `exports` entry | Cyclomatic complexity of the function. A number, or `{ max, variant }` with `variant` `"classic"` (default) or `"modified"`.                 |
 | `maxParamProperties`  | An `exports` entry | Properties of each object parameter, counted as [`max-param-properties`](#max-param-properties) counts them.                                 |
 | `maxReturnProperties` | An `exports` entry | Properties of each returned object, counted as [`max-return-properties`](#max-return-properties) counts them.                                |
@@ -418,7 +420,8 @@ Complexity is counted as oxlint's `complexity` rule counts it: it starts at 1 an
 A `switch` adds 1 for each `case` other than `default` in the classic variant, and 1 in all in the modified one.
 With `skipComments`, a line counts as a comment only when it has nothing but comments; with `skipBlankLines`, empty lines are not counted. The empty line after the final line break is never counted.
 
-The function limits apply only to the exported function itself: functions nested in it, such as `useCallback` callbacks, and functions that are not exported are not checked.
+The limits in an `exports` entry apply only to the exported function itself: functions nested in it, such as `useCallback` callbacks, and functions that are not exported are not checked.
+`maxLinesPerFunction` in the contract covers every function in the file instead, like [`max-lines-per-function`](https://eslint.org/docs/latest/rules/max-lines-per-function); an exported function whose entry sets its own `maxLinesPerFunction` is checked by that entry only.
 When an export matches several entries, the loosest limit applies, and an entry without the key leaves it unchecked.
 To limit every function in a file, use [`max-param-properties`](#max-param-properties), [`max-return-properties`](#max-return-properties) and the linter's own `complexity` and `max-lines-per-function`.
 

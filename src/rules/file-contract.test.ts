@@ -1093,6 +1093,41 @@ runRuleTests("file-contract", fileContract, {
       name: "limits the lines of an exported function",
       options: lineOptions({}),
     },
+    {
+      code: "const helper = () => {\n  return 1;\n};\nexport const useMenu = () => {\n  const select = useCallback(() => {\n    return 1;\n  }, []);\n  return select;\n};",
+      errors: [
+        {
+          line: 1,
+          message:
+            "In service.ts, function helper has 3 lines, but at most 2 are allowed. Split the function.",
+        },
+        {
+          line: 5,
+          message:
+            "In service.ts, an anonymous function has 3 lines, but at most 2 are allowed. Split the function.",
+        },
+      ],
+      name: "limits every function in the file with the contract's maxLinesPerFunction, except exports whose entry sets a limit",
+      options: [
+        {
+          declarations: ["function"],
+          exports: [{ kind: "function", maxLinesPerFunction: 6 }],
+          maxLinesPerFunction: 2,
+          role: "service.ts",
+        },
+      ],
+    },
+    {
+      code: "export const Menu = () => {\n  return 1;\n};",
+      errors: [
+        {
+          message:
+            "service.ts では関数 Menu が 3 行あります。上限は 2 行です。関数を分割してください。",
+        },
+      ],
+      name: "limits exports whose entry leaves the lines open with the contract's limit, in Japanese",
+      options: lineOptions({ locale: "ja", maxLinesPerFunction: 2 }),
+    },
   ],
   valid: [
     {

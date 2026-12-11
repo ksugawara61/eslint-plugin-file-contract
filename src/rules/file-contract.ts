@@ -7,7 +7,12 @@ import {
   messagesFor,
   resolveLocale,
 } from "../messages.ts";
-import { calleeText, type Node } from "../utils/ast.ts";
+import {
+  calleeText,
+  descendants,
+  isFunction,
+  type Node,
+} from "../utils/ast.ts";
 import {
   COMPLEXITY_LIMIT_SCHEMA,
   type ComplexityLimit,
@@ -32,6 +37,7 @@ import {
 } from "../utils/line-count.ts";
 import {
   collectLocalTypes,
+  functionName,
   type LocalTypes,
   paramPropertyCounts,
   returnPropertyCounts,
@@ -102,6 +108,8 @@ export type FileContractOptions = {
   locale?: Locale;
   /** The most lines the file may have. */
   maxLines?: LineLimit;
+  /** The most lines each function in the file may have, nested ones included. */
+  maxLinesPerFunction?: LineLimit;
   role: string;
   sideEffects?: string[];
 };
@@ -499,12 +507,62 @@ const lineOfIndex = (source: SourceLines, index: number) => {
   return low + 1;
 };
 
+const checkFunctionLines = (
+  options: FileContractOptions,
+  report: Report,
+  source: SourceLines,
+  {
+    fn,
+    limit,
+    name,
+  }: { fn: FunctionNode; limit: LineLimitOptions; name: string | undefined },
+) => {
+  const lines = countedLines(
+    source,
+    [lineOfIndex(source, fn.range[0]), lineOfIndex(source, fn.range[1])],
+    limit,
+  ).length;
+  if (lines <= limit.max) return;
+  report(
+    fn,
+    messagesFor(options.locale).tooManyFunctionLines(
+      options.role,
+      name,
+      lines,
+      limit.max,
+    ),
+  );
+};
+
+/** Limits every function in the file, except exported functions whose entry sets its own limit. */
+const checkEveryFunctionLines = (
+  options: FileContractOptions,
+  report: Report,
+  program: ESTree.Program,
+  { linesChecked, source }: Pick<FileScope, "linesChecked" | "source">,
+) => {
+  if (options.maxLinesPerFunction === undefined) return;
+  const limit = normalizeLineLimit(options.maxLinesPerFunction);
+  for (const node of descendants(program)) {
+    if (!isFunction(node) || linesChecked.has(node)) continue;
+    checkFunctionLines(options, report, source, {
+      fn: node,
+      limit,
+      name: functionName(node),
+    });
+  }
+};
+
 const createSizeChecker =
   (options: FileContractOptions, report: Report) =>
   (
     { fn, name }: ExportTarget,
     entries: ExportEntry[],
-    { localTypes: locals, source }: Pick<FileScope, "localTypes" | "source">,
+    {
+      linesChecked,
+      localTypes: locals,
+      source,
+    }: Pick<FileScope, "linesChecked" | "localTypes" | "source">,
   ) => {
     if (!fn) return;
     const messages = messagesFor(options.locale);
@@ -520,22 +578,12 @@ const createSizeChecker =
     }
     const lineLimit = linesPerFunctionLimit(entries);
     if (lineLimit !== null) {
-      const lines = countedLines(
-        source,
-        [lineOfIndex(source, fn.range[0]), lineOfIndex(source, fn.range[1])],
-        lineLimit,
-      ).length;
-      if (lines > lineLimit.max) {
-        report(
-          fn,
-          messages.tooManyFunctionLines(
-            options.role,
-            name,
-            lines,
-            lineLimit.max,
-          ),
-        );
-      }
+      linesChecked.add(fn);
+      checkFunctionLines(options, report, source, {
+        fn,
+        limit: lineLimit,
+        name,
+      });
     }
     const maxParams = sizeLimit(entries, "maxParamProperties");
     if (maxParams !== null) {
@@ -729,6 +777,8 @@ type PropMembersResolver = (owner: PropertyOwner) => PropMember[];
 type FileScope = {
   functionNames: ReadonlySet<string>;
   isFunctionHook: FunctionHookResolver;
+  /** Exported functions whose lines an `exports` entry limits. */
+  linesChecked: Set<Node>;
   localTypes: LocalTypes;
   locals: ReadonlyMap<string, Declared>;
   propMembersOf: PropMembersResolver;
@@ -948,6 +998,7 @@ export const fileContract = defineRule({
             context.filename,
             context.sourceCode.text,
           ),
+          linesChecked: new Set<Node>(),
           localTypes: collectLocalTypes(program),
           locals,
           propMembersOf: createPropMembersResolver(
@@ -963,6 +1014,7 @@ export const fileContract = defineRule({
         for (const statement of program.body) {
           checkStatement(statement, scope, checker);
         }
+        checkEveryFunctionLines(options, report, program, scope);
       },
     };
   },
@@ -1047,6 +1099,7 @@ export const fileContract = defineRule({
           },
           locale: LOCALE_SCHEMA,
           maxLines: LINE_LIMIT_SCHEMA,
+          maxLinesPerFunction: LINE_LIMIT_SCHEMA,
           role: { type: "string" },
           sideEffects: { items: { type: "string" }, type: "array" },
         },
