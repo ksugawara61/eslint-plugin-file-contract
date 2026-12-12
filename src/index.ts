@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import type { Rule } from "@oxlint/plugins";
 import { allowedFiles } from "./rules/allowed-files.ts";
+import { cognitiveComplexityRule as cognitiveComplexity } from "./rules/cognitive-complexity.ts";
 import { fileContract } from "./rules/file-contract.ts";
 import { filesPerDirectory } from "./rules/files-per-directory.ts";
 import { maxParamProperties } from "./rules/max-param-properties.ts";
@@ -14,6 +15,7 @@ type Plugin = {
   meta: { name: string; version: string };
   rules: Record<
     | "allowed-files"
+    | "cognitive-complexity"
     | "file-contract"
     | "files-per-directory"
     | "max-param-properties"
@@ -26,6 +28,7 @@ const plugin: Plugin = {
   meta: { name: "file-contract", version },
   rules: {
     "allowed-files": allowedFiles,
+    "cognitive-complexity": cognitiveComplexity,
     "file-contract": fileContract,
     "files-per-directory": filesPerDirectory,
     "max-param-properties": maxParamProperties,
@@ -36,6 +39,7 @@ const plugin: Plugin = {
 export default plugin;
 export {
   allowedFiles,
+  cognitiveComplexity,
   fileContract,
   filesPerDirectory,
   maxParamProperties,
@@ -43,6 +47,7 @@ export {
 };
 export type { DeclarationKind, Locale } from "./messages.ts";
 export type { AllowedFilesOptions } from "./rules/allowed-files.ts";
+export type { CognitiveComplexityOptions } from "./rules/cognitive-complexity.ts";
 export type {
   ExportEntry,
   FileContractOptions,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New rule `cognitive-complexity`: limits the cognitive complexity of every function, counted as the `cognitiveComplexity` option of `file-contract` counts it, for files without a contract. Options: `max` (default 15), `variant` (`"sonar"` or `"biome"`) and `locale`. Temporary mode takes it as `cognitiveComplexity`.
+
 ## 0.0.7
 
 - `file-contract`: A contract and an `exports` entry take `cognitiveComplexity`, which limits the cognitive complexity of every function in the file, or of the exported functions the entry matches. It follows SonarSource's specification, except that nested functions are counted on their own. `{ max, variant: "biome" }` counts as Biome's `noExcessiveCognitiveComplexity` does.

@@ -15,7 +15,7 @@ src/features/menu/service.ts
   2:1  error  feature service.ts cannot import "swr". Allowed imports: react, @/libs/**.  file-contract/file-contract
 ```
 
-It has five rules:
+It has six rules:
 
 | Rule                                              | What it allows                                                                                                                                            |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,6 +24,7 @@ It has five rules:
 | [`files-per-directory`](#files-per-directory)     | How many files of each kind one directory may hold                                                                                                        |
 | [`max-param-properties`](#max-param-properties)   | How many properties an object parameter may have                                                                                                          |
 | [`max-return-properties`](#max-return-properties) | How many properties the object a function returns may have                                                                                                |
+| [`cognitive-complexity`](#cognitive-complexity)   | How complex each function may be to read                                                                                                                  |
 
 ## Install
 
@@ -197,7 +198,7 @@ export default [
 ];
 ```
 
-Each entry takes `files`, `ignores`, and the options of [`fileContract`](#file-contract), [`allowedFiles`](#allowed-files), [`filesPerDirectory`](#files-per-directory), [`maxParamProperties`](#max-param-properties) and [`maxReturnProperties`](#max-return-properties).
+Each entry takes `files`, `ignores`, and the options of [`fileContract`](#file-contract), [`allowedFiles`](#allowed-files), [`filesPerDirectory`](#files-per-directory), [`maxParamProperties`](#max-param-properties), [`maxReturnProperties`](#max-return-properties) and [`cognitiveComplexity`](#cognitive-complexity).
 An entry with only `ignores` ignores those files everywhere.
 
 The size of a role's files and exported functions goes in its contract, as above: see [size limits](#size-limits).
@@ -440,7 +441,7 @@ With `skipComments`, a line counts as a comment only when it has nothing but com
 The limits in an `exports` entry apply only to the exported function itself: functions nested in it, such as `useCallback` callbacks, and functions that are not exported are not checked.
 `maxLinesPerFunction` and `cognitiveComplexity` in the contract cover every function in the file instead, like [`max-lines-per-function`](https://eslint.org/docs/latest/rules/max-lines-per-function); an exported function whose entry sets its own limit is checked by that entry only.
 When an export matches several entries, the loosest limit applies, and an entry without the key leaves it unchecked.
-To limit every function in a file, use [`max-param-properties`](#max-param-properties), [`max-return-properties`](#max-return-properties) and the linter's own `complexity` and `max-lines-per-function`.
+To limit every function in files without a contract, use [`max-param-properties`](#max-param-properties), [`max-return-properties`](#max-return-properties), [`cognitive-complexity`](#cognitive-complexity) and the linter's own `complexity` and `max-lines-per-function`.
 
 ### `allowed-files`
 
@@ -573,6 +574,27 @@ It counts:
 - the properties of the return type, when it is written inline or declared in the same file. `Promise<T>` counts as `T`.
 
 An object built in a variable and then returned is not counted unless the return type says so.
+
+### `cognitive-complexity`
+
+Limits the cognitive complexity of every function, nested ones included, each counted on its own.
+It counts as the `cognitiveComplexity` option of `file-contract` does; see [size limits](#size-limits).
+Use it for files that have no contract, or for a whole project at once.
+
+```js
+"file-contract/cognitive-complexity": ["error", { max: 10 }]
+```
+
+```text
+src/libs/compare.ts
+  12:7  error  Function compareNumbers has a cognitive complexity of 16, but at most 10 is allowed. Split the function.  file-contract/cognitive-complexity
+```
+
+| Option    | Description                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| `max`     | The highest cognitive complexity a function may have. Default: `15`.                                      |
+| `variant` | `"sonar"` (default) follows SonarSource's specification; `"biome"` gives the same scores as Biome's rule. |
+| `locale`  | Message language: `"en"` (default) or `"ja"`.                                                             |
 
 ## Example: a feature folder
 
