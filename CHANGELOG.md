@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `file-contract`: A contract and an `exports` entry take `cognitiveComplexity`, which limits the cognitive complexity of every function in the file, or of the exported functions the entry matches. It follows SonarSource's specification, except that nested functions are counted on their own. `{ max, variant: "biome" }` counts as Biome's `noExcessiveCognitiveComplexity` does.
+
 ## 0.0.6
 
 - `file-contract`: A contract takes `maxLines`, and an `exports` entry takes `maxLinesPerFunction` and `complexity`, to limit the lines of the file and the lines and cyclomatic complexity of the exported functions it matches. A contract's own `maxLinesPerFunction` limits every function in the file, nested ones included. Complexity is counted as oxlint's `complexity` rule counts it, and both engines give the same results.

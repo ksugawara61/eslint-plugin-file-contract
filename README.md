@@ -178,6 +178,7 @@ export default [
         {
           kind: "function",
           name: "use*",
+          cognitiveComplexity: 15,
           complexity: 10,
           maxLinesPerFunction: {
             max: 80,
@@ -273,6 +274,7 @@ Use one config entry per role, matched to its files with `files` globs.
 | `sideEffects`         | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`.                                   |
 | `maxLines`            | The most lines a file may have. See [size limits](#size-limits).                                                                  |
 | `maxLinesPerFunction` | The most lines each function in the file may have. See [size limits](#size-limits).                                               |
+| `cognitiveComplexity` | The highest cognitive complexity each function in the file may have. See [size limits](#size-limits).                             |
 | `locale`              | Message language: `"en"` (default) or `"ja"`.                                                                                     |
 
 An omitted option allows nothing.
@@ -311,6 +313,7 @@ When an export matches several entries, an aspect that any of them leaves open i
 | `returnFunctions`     | Name globs for function-valued properties of an object literal the function returns, such as `["handle*"]`. Needs `typescript`.      |
 | `propFunctions`       | Name globs for function-typed props of a component, or function-typed properties of a type, such as `["on*"]`. Needs `typescript`.   |
 | `propValues`          | Restricts the types of a component's props, or a type's properties, to primitives. Needs `typescript`.                               |
+| `cognitiveComplexity` | The highest cognitive complexity of the function. See [size limits](#size-limits).                                                   |
 | `complexity`          | The highest cyclomatic complexity of the function. See [size limits](#size-limits).                                                  |
 | `maxLinesPerFunction` | The most lines the function may have. See [size limits](#size-limits).                                                               |
 | `maxParamProperties`  | The most properties one object parameter of the function may have. See [size limits](#size-limits).                                  |
@@ -413,15 +416,29 @@ src/features/menu/service.ts
 | `maxLinesPerFunction` | An `exports` entry | Lines in the function, from its first to its last line. A number, or `{ max, skipBlankLines, skipComments }`.                                |
 | `maxLinesPerFunction` | The contract       | Lines in every function of the file, nested and non-exported ones included. Takes the same values.                                           |
 | `complexity`          | An `exports` entry | Cyclomatic complexity of the function. A number, or `{ max, variant }` with `variant` `"classic"` (default) or `"modified"`.                 |
+| `cognitiveComplexity` | An `exports` entry | Cognitive complexity of the function. A number, or `{ max, variant }` with `variant` `"sonar"` (default) or `"biome"`.                       |
+| `cognitiveComplexity` | The contract       | Cognitive complexity of every function of the file, nested and non-exported ones included.                                                   |
 | `maxParamProperties`  | An `exports` entry | Properties of each object parameter, counted as [`max-param-properties`](#max-param-properties) counts them.                                 |
 | `maxReturnProperties` | An `exports` entry | Properties of each returned object, counted as [`max-return-properties`](#max-return-properties) counts them.                                |
 
 Complexity is counted as oxlint's `complexity` rule counts it: it starts at 1 and adds 1 for each `if`, conditional expression, `catch`, loop, `&&`, `||`, `??`, logical assignment, default value and `?.`.
 A `switch` adds 1 for each `case` other than `default` in the classic variant, and 1 in all in the modified one.
+
+Cognitive complexity follows [SonarSource's specification](https://www.sonarsource.com/docs/CognitiveComplexity.pdf), which weighs nesting rather than counting paths:
+
+- `if`, conditional expressions, `switch`, loops and `catch` add 1 plus the nesting level, and nest what they contain.
+- `else if` and `else` add 1, without the nesting level, and nest what they contain.
+- `break` and `continue` with a label add 1.
+- Each run of the same logical operator adds 1: `a && b && c` is 1, `a && b || c` is 2. Parentheses do not split a run.
+
+Unlike the specification, a nested function such as a `useCallback` callback adds nothing to the function around it: it is counted on its own, from nesting level 0, as with the other limits. Recursion is not counted.
+
+The `"biome"` variant counts as Biome's [`noExcessiveCognitiveComplexity`](https://biomejs.dev/linter/rules/no-excessive-cognitive-complexity/) does, for projects moving from Biome without changing their scores.
+It also adds 1 for `finally` and `with`, lets parentheses split a run of logical operators, starts a nested function one level deeper than where it is, and, like Biome, takes one level too many off the nesting when leaving an `else`, so what follows an `if` / `else` counts shallower.
 With `skipComments`, a line counts as a comment only when it has nothing but comments; with `skipBlankLines`, empty lines are not counted. The empty line after the final line break is never counted.
 
 The limits in an `exports` entry apply only to the exported function itself: functions nested in it, such as `useCallback` callbacks, and functions that are not exported are not checked.
-`maxLinesPerFunction` in the contract covers every function in the file instead, like [`max-lines-per-function`](https://eslint.org/docs/latest/rules/max-lines-per-function); an exported function whose entry sets its own `maxLinesPerFunction` is checked by that entry only.
+`maxLinesPerFunction` and `cognitiveComplexity` in the contract cover every function in the file instead, like [`max-lines-per-function`](https://eslint.org/docs/latest/rules/max-lines-per-function); an exported function whose entry sets its own limit is checked by that entry only.
 When an export matches several entries, the loosest limit applies, and an entry without the key leaves it unchecked.
 To limit every function in a file, use [`max-param-properties`](#max-param-properties), [`max-return-properties`](#max-return-properties) and the linter's own `complexity` and `max-lines-per-function`.
 
