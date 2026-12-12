@@ -82,6 +82,42 @@ const CASES: [code: string, complexity: number, name: string][] = [
   ],
 ];
 
+/** The same functions under Biome's counting, where it differs from the specification. */
+const BIOME_CASES: [code: string, complexity: number, name: string][] = [
+  ["function a(x) { if (x) {} }", 1, "if adds 1"],
+  [
+    "function a(x, y) { if (x) { if (y) {} } }",
+    3,
+    "a nested if adds its nesting level",
+  ],
+  [
+    "function a(x, y) { if (x) {} else if (y) {} else {} }",
+    3,
+    "else if and else add 1 each",
+  ],
+  [
+    "function a(x, y, z) { if (x) { if (y) {} else {} if (z) {} } }",
+    5,
+    "leaving an else takes one level off the nesting",
+  ],
+  ["function a() { try {} finally {} }", 1, "finally adds 1"],
+  [
+    "function a(x, y, z) { return x && (y && z); }",
+    2,
+    "parentheses split a sequence",
+  ],
+  [
+    "function a(x, y, z) { return x && y || z; }",
+    2,
+    "each change of operator adds 1",
+  ],
+  [
+    "function a() { OUT: for (;;) { break OUT; } }",
+    2,
+    "a labelled break adds 1",
+  ],
+];
+
 const optionsFor = (max: number) => [
   {
     exports: [{ cognitiveComplexity: max, kind: "function" }],
@@ -103,6 +139,43 @@ runRuleTests("file-contract cognitive complexity", fileContract, {
         options: optionsFor(complexity - 1),
       }),
     ),
+    ...BIOME_CASES.map(([code, complexity, name]) => ({
+      code: `export ${code}`,
+      errors: [
+        {
+          message: `In util.ts, function a has a cognitive complexity of ${complexity}, but at most ${complexity - 1} is allowed. Split the function.`,
+        },
+      ],
+      name: `biome: ${name}`,
+      options: [
+        {
+          exports: [
+            {
+              cognitiveComplexity: { max: complexity - 1, variant: "biome" },
+              kind: "function",
+            },
+          ],
+          role: "util.ts",
+        },
+      ],
+    })),
+    {
+      code: "export function a(x) { g(() => { if (x) {} }); }",
+      errors: [
+        {
+          message:
+            "In util.ts, an anonymous function has a cognitive complexity of 2, but at most 1 is allowed. Split the function.",
+        },
+      ],
+      name: "biome: a nested function counts on its own, one level deeper",
+      options: [
+        {
+          cognitiveComplexity: { max: 1, variant: "biome" },
+          exports: [{ kind: "function" }],
+          role: "util.ts",
+        },
+      ],
+    },
     {
       code: "const helper = (x) => x ? 1 : 2;\nexport const useA = (x) => { const b = () => (x ? 1 : 2); return x ? b : null; };",
       errors: [
@@ -130,6 +203,21 @@ runRuleTests("file-contract cognitive complexity", fileContract, {
     },
   ],
   valid: [
+    ...BIOME_CASES.map(([code, complexity, name]) => ({
+      code: `export ${code}`,
+      name: `biome: ${name} (at most ${complexity})`,
+      options: [
+        {
+          exports: [
+            {
+              cognitiveComplexity: { max: complexity, variant: "biome" },
+              kind: "function",
+            },
+          ],
+          role: "util.ts",
+        },
+      ],
+    })),
     ...CASES.map(([code, complexity, name]) => ({
       code: `export ${code}`,
       name: `${name} (at most ${complexity})`,

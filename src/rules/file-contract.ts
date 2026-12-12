@@ -13,7 +13,15 @@ import {
   isFunction,
   type Node,
 } from "../utils/ast.ts";
-import { cognitiveComplexity } from "../utils/cognitive-complexity.ts";
+import {
+  biomeCognitiveComplexities,
+  COGNITIVE_LIMIT_SCHEMA,
+  type CognitiveLimit,
+  type CognitiveLimitOptions,
+  type CognitiveVariant,
+  cognitiveComplexity,
+  normalizeCognitiveLimit,
+} from "../utils/cognitive-complexity.ts";
 import {
   COMPLEXITY_LIMIT_SCHEMA,
   type ComplexityLimit,
@@ -84,7 +92,7 @@ export type PropValuesEntry = {
 
 export type ExportEntry = SignatureEntry & {
   /** The highest cognitive complexity the function may have. */
-  cognitiveComplexity?: number;
+  cognitiveComplexity?: CognitiveLimit;
   /** The highest cyclomatic complexity the function may have. */
   complexity?: ComplexityLimit;
   definition?: string;
@@ -109,7 +117,7 @@ export type FileContractOptions = {
   exports?: ExportEntry[];
   imports?: ImportEntry[];
   /** The highest cognitive complexity each function in the file may have, nested ones included. */
-  cognitiveComplexity?: number;
+  cognitiveComplexity?: CognitiveLimit;
   locale?: Locale;
   /** The most lines the file may have. */
   maxLines?: LineLimit;
@@ -464,10 +472,20 @@ const createPropChecker = (options: FileContractOptions, report: Report) => {
   };
 };
 
-type SizeKey =
-  | "cognitiveComplexity"
-  | "maxParamProperties"
-  | "maxReturnProperties";
+type SizeKey = "maxParamProperties" | "maxReturnProperties";
+
+/** The loosest cognitive complexity limit of the matched entries, or null when any of them leaves it open. */
+const cognitiveLimit = (entries: ExportEntry[]) => {
+  const limits = entries.map((entry) =>
+    entry.cognitiveComplexity === undefined
+      ? undefined
+      : normalizeCognitiveLimit(entry.cognitiveComplexity),
+  );
+  if (limits.some((limit) => limit === undefined)) return null;
+  return (limits as CognitiveLimitOptions[]).reduce((loosest, limit) =>
+    limit.max > loosest.max ? limit : loosest,
+  );
+};
 
 /** The loosest limit of the matched entries, or null when any of them leaves it open. */
 const sizeLimit = (entries: ExportEntry[], key: SizeKey) => {
@@ -585,14 +603,14 @@ const checkEveryFunctionCognitive = (
   program: ESTree.Program,
   { cognitive }: Pick<FileScope, "cognitive">,
 ) => {
-  const max = options.cognitiveComplexity;
-  if (max === undefined) return;
+  if (options.cognitiveComplexity === undefined) return;
+  const { max, variant } = normalizeCognitiveLimit(options.cognitiveComplexity);
   for (const node of descendants(program)) {
     if (!isFunction(node) || cognitive.checked.has(node)) continue;
     checkCognitive(options, report, {
       fn: node,
       max,
-      score: cognitive.scoreOf(node),
+      score: cognitive.scoreOf(node, variant),
     });
   }
 };
@@ -611,13 +629,13 @@ const createSizeChecker =
   ) => {
     if (!fn) return;
     const messages = messagesFor(options.locale);
-    const maxCognitive = sizeLimit(entries, "cognitiveComplexity");
-    if (maxCognitive !== null) {
+    const cognitiveMax = cognitiveLimit(entries);
+    if (cognitiveMax !== null) {
       cognitive.checked.add(fn);
       checkCognitive(options, report, {
         fn,
-        max: maxCognitive,
-        score: cognitive.scoreOf(fn),
+        max: cognitiveMax.max,
+        score: cognitive.scoreOf(fn, cognitiveMax.variant),
       });
     }
     const complexity = complexityLimit(entries);
@@ -832,7 +850,7 @@ type FileScope = {
   /** Cognitive complexity of a function, and the exported functions an entry limits. */
   cognitive: {
     checked: Set<Node>;
-    scoreOf: (fn: FunctionNode) => number;
+    scoreOf: (fn: FunctionNode, variant: CognitiveVariant) => number;
   };
   functionNames: ReadonlySet<string>;
   isFunctionHook: FunctionHookResolver;
@@ -1051,11 +1069,23 @@ export const fileContract = defineRule({
           context.sourceCode.getAllComments(),
         );
         checkFileLines(options, program, source, report);
+        let biomeScores: ReadonlyMap<FunctionNode, number> | undefined;
         const scope = {
           cognitive: {
             checked: new Set<Node>(),
-            scoreOf: (fn: FunctionNode) =>
-              cognitiveComplexity(fn, context.sourceCode.visitorKeys),
+            scoreOf: (fn: FunctionNode, variant: CognitiveVariant) => {
+              const { visitorKeys } = context.sourceCode;
+              if (variant === "sonar") {
+                return cognitiveComplexity(fn, visitorKeys);
+              }
+              biomeScores ??= biomeCognitiveComplexities(program, {
+                isParenthesized: (node) =>
+                  context.sourceCode.getTokenBefore(node)?.value === "(" &&
+                  context.sourceCode.getTokenAfter(node)?.value === ")",
+                visitorKeys,
+              });
+              return biomeScores.get(fn) ?? 0;
+            },
           },
           functionNames: collectFunctionNames(locals),
           isFunctionHook: createHookReturnResolver(
@@ -1093,7 +1123,7 @@ export const fileContract = defineRule({
       {
         additionalProperties: false,
         properties: {
-          cognitiveComplexity: { minimum: 0, type: "integer" },
+          cognitiveComplexity: COGNITIVE_LIMIT_SCHEMA,
           declarations: { items: DECLARATION_KIND_SCHEMA, type: "array" },
           defaultExport: { type: "boolean" },
           exports: {
@@ -1102,7 +1132,7 @@ export const fileContract = defineRule({
               properties: {
                 annotation: PATTERNS_SCHEMA,
                 call: PATTERNS_SCHEMA,
-                cognitiveComplexity: { minimum: 0, type: "integer" },
+                cognitiveComplexity: COGNITIVE_LIMIT_SCHEMA,
                 complexity: COMPLEXITY_LIMIT_SCHEMA,
                 definition: { type: "string" },
                 kind: DECLARATION_KIND_SCHEMA,

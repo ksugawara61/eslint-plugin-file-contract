@@ -416,7 +416,7 @@ src/features/menu/service.ts
 | `maxLinesPerFunction` | An `exports` entry | Lines in the function, from its first to its last line. A number, or `{ max, skipBlankLines, skipComments }`.                                |
 | `maxLinesPerFunction` | The contract       | Lines in every function of the file, nested and non-exported ones included. Takes the same values.                                           |
 | `complexity`          | An `exports` entry | Cyclomatic complexity of the function. A number, or `{ max, variant }` with `variant` `"classic"` (default) or `"modified"`.                 |
-| `cognitiveComplexity` | An `exports` entry | Cognitive complexity of the function, as SonarSource defines it. A number.                                                                   |
+| `cognitiveComplexity` | An `exports` entry | Cognitive complexity of the function. A number, or `{ max, variant }` with `variant` `"sonar"` (default) or `"biome"`.                       |
 | `cognitiveComplexity` | The contract       | Cognitive complexity of every function of the file, nested and non-exported ones included.                                                   |
 | `maxParamProperties`  | An `exports` entry | Properties of each object parameter, counted as [`max-param-properties`](#max-param-properties) counts them.                                 |
 | `maxReturnProperties` | An `exports` entry | Properties of each returned object, counted as [`max-return-properties`](#max-return-properties) counts them.                                |
@@ -432,6 +432,9 @@ Cognitive complexity follows [SonarSource's specification](https://www.sonarsour
 - Each run of the same logical operator adds 1: `a && b && c` is 1, `a && b || c` is 2. Parentheses do not split a run.
 
 Unlike the specification, a nested function such as a `useCallback` callback adds nothing to the function around it: it is counted on its own, from nesting level 0, as with the other limits. Recursion is not counted.
+
+The `"biome"` variant counts as Biome's [`noExcessiveCognitiveComplexity`](https://biomejs.dev/linter/rules/no-excessive-cognitive-complexity/) does, for projects moving from Biome without changing their scores.
+It also adds 1 for `finally` and `with`, lets parentheses split a run of logical operators, starts a nested function one level deeper than where it is, and, like Biome, takes one level too many off the nesting when leaving an `else`, so what follows an `if` / `else` counts shallower.
 With `skipComments`, a line counts as a comment only when it has nothing but comments; with `skipBlankLines`, empty lines are not counted. The empty line after the final line break is never counted.
 
 The limits in an `exports` entry apply only to the exported function itself: functions nested in it, such as `useCallback` callbacks, and functions that are not exported are not checked.

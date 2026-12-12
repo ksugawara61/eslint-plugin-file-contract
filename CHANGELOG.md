@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `file-contract`: A contract and an `exports` entry take `cognitiveComplexity`, which limits the cognitive complexity of every function in the file, or of the exported functions the entry matches. It follows SonarSource's specification, except that nested functions are counted on their own.
+- `file-contract`: A contract and an `exports` entry take `cognitiveComplexity`, which limits the cognitive complexity of every function in the file, or of the exported functions the entry matches. It follows SonarSource's specification, except that nested functions are counted on their own. `{ max, variant: "biome" }` counts as Biome's `noExcessiveCognitiveComplexity` does.
 
 ## 0.0.6
 

@@ -132,3 +132,171 @@ export const cognitiveComplexity = (
 
   return visitChildren(fn, 0);
 };
+
+export type CognitiveVariant = "biome" | "sonar";
+
+export type CognitiveLimit =
+  | number
+  | { max: number; variant?: CognitiveVariant };
+
+export type CognitiveLimitOptions = { max: number; variant: CognitiveVariant };
+
+export const COGNITIVE_LIMIT_SCHEMA = {
+  oneOf: [
+    { minimum: 0, type: "integer" },
+    {
+      additionalProperties: false,
+      properties: {
+        max: { minimum: 0, type: "integer" },
+        variant: { enum: ["biome", "sonar"], type: "string" },
+      },
+      required: ["max"],
+      type: "object",
+    },
+  ],
+} as const;
+
+export const normalizeCognitiveLimit = (
+  limit: CognitiveLimit,
+): CognitiveLimitOptions =>
+  typeof limit === "number"
+    ? { max: limit, variant: "sonar" }
+    : { max: limit.max, variant: limit.variant ?? "sonar" };
+
+/** Constructs that add 1 plus the nesting depth in Biome, and nest what is inside them. */
+const BIOME_NESTING_STRUCTURES = new Set([
+  "CatchClause",
+  "ConditionalExpression",
+  "DoWhileStatement",
+  "ForInStatement",
+  "ForOfStatement",
+  "ForStatement",
+  "IfStatement",
+  "SwitchStatement",
+  "WhileStatement",
+]);
+
+type BiomeState = {
+  fn: FunctionNode;
+  lastOperator: string | undefined;
+  nesting: number;
+  score: number;
+};
+
+/** In Biome, `finally`, `with`, and `break` / `continue` with a label add 1 whatever the nesting. */
+const isBiomeFlatPenalty = (node: Node) => {
+  if (node.type === "WithStatement") return true;
+  if (node.type === "BreakStatement" || node.type === "ContinueStatement") {
+    return node.label !== null;
+  }
+  return (
+    node.type === "BlockStatement" &&
+    node.parent.type === "TryStatement" &&
+    node.parent.finalizer === node
+  );
+};
+
+const isFunctionNode = (node: Node): node is FunctionNode =>
+  node.type === "ArrowFunctionExpression" ||
+  node.type === "FunctionExpression" ||
+  node.type === "FunctionDeclaration";
+
+/**
+ * The cognitive complexity of every function in a tree, counted as Biome's `noExcessiveCognitiveComplexity` counts it.
+ * It differs from SonarSource's specification in a few ways:
+ * - `finally` and `with` add 1.
+ * - Parentheses split a sequence of logical operators.
+ * - A nested function starts one level deeper than where it is.
+ * - Leaving an `else` also takes one level off the nesting, so what follows an `if` / `else` counts shallower.
+ */
+export const biomeCognitiveComplexities = (
+  root: Node,
+  {
+    isParenthesized,
+    visitorKeys,
+  }: { isParenthesized: (node: Node) => boolean; visitorKeys: VisitorKeys },
+): Map<FunctionNode, number> => {
+  const scores = new Map<FunctionNode, number>();
+  const stack: BiomeState[] = [];
+
+  const children = (node: Node): Node[] =>
+    (visitorKeys[node.type] ?? []).flatMap((key) => {
+      const value = (node as unknown as Record<string, unknown>)[key];
+      return (Array.isArray(value) ? value : [value]).filter(isNode);
+    });
+
+  const scoreNode = (state: BiomeState, node: Node) => {
+    if (BIOME_NESTING_STRUCTURES.has(node.type)) {
+      state.score += 1 + state.nesting;
+      state.nesting += 1;
+      state.lastOperator = undefined;
+      return;
+    }
+    if (isBiomeFlatPenalty(node)) state.score += 1;
+    if (node.type !== "LogicalExpression") {
+      state.lastOperator = undefined;
+      return;
+    }
+    if (isParenthesized(node)) state.lastOperator = undefined;
+    if (state.lastOperator !== node.operator) {
+      state.score += 1;
+      state.lastOperator = node.operator;
+    }
+  };
+
+  const enter = (node: Node) => {
+    const parent = stack.at(-1);
+    if (isFunctionNode(node)) {
+      stack.push({
+        fn: node,
+        lastOperator: undefined,
+        nesting: parent ? parent.nesting + 1 : 0,
+        score: 0,
+      });
+    }
+    const state = stack.at(-1);
+    if (state) scoreNode(state, node);
+  };
+
+  const leave = (node: Node) => {
+    if (isFunctionNode(node)) {
+      const state = stack.pop();
+      if (state) scores.set(state.fn, state.score);
+      return;
+    }
+    const state = stack.at(-1);
+    if (state && BIOME_NESTING_STRUCTURES.has(node.type)) {
+      state.nesting = Math.max(0, state.nesting - 1);
+    }
+  };
+
+  const visitElse = (alternate: Node) => {
+    const state = stack.at(-1);
+    const isElseIf = alternate.type === "IfStatement";
+    if (state) {
+      if (isElseIf) state.nesting = Math.max(0, state.nesting - 1);
+      else state.score += 1;
+    }
+    visit(alternate);
+    if (state) {
+      state.nesting = isElseIf
+        ? state.nesting + 1
+        : Math.max(0, state.nesting - 1);
+    }
+  };
+
+  const visit = (node: Node): void => {
+    enter(node);
+    for (const child of children(node)) {
+      if (node.type === "IfStatement" && child === node.alternate) {
+        visitElse(child);
+      } else {
+        visit(child);
+      }
+    }
+    leave(node);
+  };
+
+  visit(root);
+  return scores;
+};
