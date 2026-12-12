@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { AllowedFilesOptions } from "./rules/allowed-files.ts";
+import type { CognitiveComplexityOptions } from "./rules/cognitive-complexity.ts";
 import type { FileContractOptions } from "./rules/file-contract.ts";
 import type { FilesPerDirectoryOptions } from "./rules/files-per-directory.ts";
 import type { MaxParamPropertiesOptions } from "./rules/max-param-properties.ts";
@@ -18,6 +19,7 @@ export type CoreLimitOptions = number | Record<string, unknown>;
  */
 export type TemporaryConfigEntry = {
   allowedFiles?: AllowedFilesOptions;
+  cognitiveComplexity?: CognitiveComplexityOptions;
   /** Options of ESLint's `complexity`. */
   complexity?: CoreLimitOptions;
   fileContract?: FileContractOptions;
@@ -49,6 +51,7 @@ const RULES = [
   { key: "filesPerDirectory", rule: "file-contract/files-per-directory" },
   { key: "maxParamProperties", rule: "file-contract/max-param-properties" },
   { key: "maxReturnProperties", rule: "file-contract/max-return-properties" },
+  { key: "cognitiveComplexity", rule: "file-contract/cognitive-complexity" },
   { core: true, key: "complexity", rule: "complexity" },
   { core: true, key: "maxLines", rule: "max-lines" },
   { core: true, key: "maxLinesPerFunction", rule: "max-lines-per-function" },
