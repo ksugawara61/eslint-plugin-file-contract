@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.8
+
 - New rule `cognitive-complexity`: limits the cognitive complexity of every function, counted as the `cognitiveComplexity` option of `file-contract` counts it, for files without a contract. Options: `max` (default 15), `variant` (`"sonar"` or `"biome"`) and `locale`. Temporary mode takes it as `cognitiveComplexity`.
 
 ## 0.0.7
