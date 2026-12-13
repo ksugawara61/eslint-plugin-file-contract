@@ -38,22 +38,48 @@ export const collectLocalTypes = (program: ESTree.Program): LocalTypes =>
     }),
   );
 
+/** How properties whose value is an object written inline are counted. */
+export type NestedCount = "flatten" | "one";
+
+/** A property signature whose type is an object type literal written inline, such as `a: { b: string }`. */
+const inlineTypeLiteral = (member: Node): Node | undefined => {
+  if (member.type !== "TSPropertySignature") return undefined;
+  const type = member.typeAnnotation?.typeAnnotation;
+  return type?.type === "TSTypeLiteral" ? type : undefined;
+};
+
+/** Counts type members, each as 1, or with nested "flatten", an inline object type as its own members (at least 1). */
+const membersCount = (members: Node[], nested: NestedCount): number =>
+  members.reduce((sum, member) => {
+    const literal =
+      nested === "flatten" ? inlineTypeLiteral(member) : undefined;
+    return (
+      sum +
+      (literal?.type === "TSTypeLiteral"
+        ? Math.max(1, membersCount(literal.members, nested))
+        : 1)
+    );
+  }, 0);
+
 /**
  * Counts the properties of an object type, following aliases and interfaces declared in the same file.
  * An intersection adds up its parts, and a union counts as its largest member.
  * Types it cannot see, such as imported ones, count as 0.
+ * With nested "flatten", a property whose type is an object type literal written inline counts as its properties.
  */
 export const typePropertyCount = (
   type: Node,
   locals: LocalTypes,
   visited: ReadonlySet<string> = new Set(),
+  nested: NestedCount = "one",
 ): number => {
-  const count = (part: Node) => typePropertyCount(part, locals, visited);
+  const count = (part: Node) =>
+    typePropertyCount(part, locals, visited, nested);
   switch (type.type) {
     case "TSTypeLiteral":
-      return type.members.length;
+      return membersCount(type.members, nested);
     case "TSInterfaceBody":
-      return type.body.length;
+      return membersCount(type.body, nested);
     case "TSIntersectionType":
       return type.types.reduce((sum, part) => sum + count(part), 0);
     case "TSUnionType":
@@ -65,7 +91,12 @@ export const typePropertyCount = (
       if (TRANSPARENT_WRAPPERS.has(name) && argument) return count(argument);
       const local = locals.get(name);
       if (!local || visited.has(name)) return 0;
-      return typePropertyCount(local, locals, new Set([...visited, name]));
+      return typePropertyCount(
+        local,
+        locals,
+        new Set([...visited, name]),
+        nested,
+      );
     }
     default:
       return 0;
@@ -153,14 +184,39 @@ export const paramPropertyCounts = (
     };
   });
 
-/** Counts the properties of the return type and of an object literal in an arrow function's expression body. */
+/**
+ * Counts the properties of an object literal, a spread as 1.
+ * A property whose value is an object literal counts as the properties of that object (at least 1),
+ * so grouping values into nested objects does not lower the count.
+ */
+export const objectLiteralSize = (object: ESTree.ObjectExpression): number =>
+  object.properties.reduce((sum, property) => {
+    if (property.type !== "Property" || property.method) return sum + 1;
+    const value = unwrapExpression(property.value);
+    return (
+      sum +
+      (value.type === "ObjectExpression"
+        ? Math.max(1, objectLiteralSize(value))
+        : 1)
+    );
+  }, 0);
+
+/**
+ * Counts the properties of the return type and of an object literal in an arrow function's expression body.
+ * Objects written inline in them count as their properties.
+ */
 export const ownReturnPropertyCounts = (
   fn: FunctionNode,
   locals: LocalTypes,
 ): PropertyCount[] => {
   const returnType = fn.returnType?.typeAnnotation;
   const counts: PropertyCount[] = returnType
-    ? [{ count: typePropertyCount(returnType, locals), node: returnType }]
+    ? [
+        {
+          count: typePropertyCount(returnType, locals, new Set(), "flatten"),
+          node: returnType,
+        },
+      ]
     : [];
   if (fn.type === "ArrowFunctionExpression" && fn.expression) {
     counts.push(...returnedObjectCount(fn.body as Node));
@@ -168,15 +224,14 @@ export const ownReturnPropertyCounts = (
   return counts;
 };
 
-/** Counts the properties of a returned object literal, a spread as 1. */
+/** Counts the properties of a returned object literal, a spread as 1 and a nested object literal as its properties. */
 export const returnedObjectCount = (value: Node | null): PropertyCount[] => {
   if (!value) return [];
   const object = unwrapExpression(value);
   return object.type === "ObjectExpression"
-    ? [{ count: object.properties.length, node: object }]
+    ? [{ count: objectLiteralSize(object), node: object }]
     : [];
 };
-
 /**
  * Counts the properties of everything a function returns: its return type,
  * and each object literal it returns, not counting functions nested in it.

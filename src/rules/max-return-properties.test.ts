@@ -49,11 +49,44 @@ runRuleTests("max-return-properties", maxReturnProperties, {
       errors: 1,
       name: "allows 10 properties by default",
     },
+    {
+      code: "const useMenu = () => { return { a: 1, b: { c: 1, d: { e: 2 } } }; };",
+      errors: [
+        {
+          message:
+            "Function useMenu returns an object with 3 properties, but at most 2 are allowed. Split the function or the object.",
+        },
+      ],
+      name: "counts the properties of nested object literals instead of the object itself",
+      options: max2,
+    },
+    {
+      code: "const useMenu = () => ({ a: 1, b: { c: 2, d: 3 } as const });",
+      errors: 1,
+      name: "sees a nested object literal through `as`",
+      options: max2,
+    },
+    {
+      code: "const useMenu = (): { a: string; b: { c: string; d: string } } => load();",
+      errors: [
+        {
+          message:
+            "Function useMenu returns an object with 3 properties, but at most 2 are allowed. Split the function or the object.",
+        },
+      ],
+      name: "counts the members of object types written inline in the return type",
+      options: max2,
+    },
   ],
   valid: [
     {
-      code: "const useMenu = () => { return { a: 1, b: { c: 1, d: 2, e: 3 } }; };",
-      name: "counts only the top level",
+      code: "const useMenu = () => ({ a: 1, b: {} });",
+      name: "counts an empty nested object as 1",
+      options: max2,
+    },
+    {
+      code: "type Data = { c: string; d: string; e: string };\nconst useMenu = (): { a: string; data: Data } => load();",
+      name: "counts a property typed with a named type as 1",
       options: max2,
     },
     {

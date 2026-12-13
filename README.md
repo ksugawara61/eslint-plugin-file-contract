@@ -383,6 +383,7 @@ Function-valued properties are function expressions, methods, `useCallback` call
 The setters of `useState` and `useReducer` count too.
 Whether a hook returns a function is decided by reading its definition, resolved with `tsconfig.json`.
 Hooks in `node_modules` are treated as not returning functions.
+Functions in object literals nested in the returned object, such as `calendar: { onPress: () => {} }`, are checked too, so grouping them into an object does not get around the names.
 
 #### Size limits
 
@@ -570,8 +571,11 @@ src/features/menu/service.ts
 
 It counts:
 
-- the properties of each object literal in a `return` or an arrow function's body, where a spread such as `...rest` counts as 1 and nested objects are not counted. `as`, `satisfies` and `!` are seen through;
+- the properties of each object literal in a `return` or an arrow function's body, where a spread such as `...rest` counts as 1. `as`, `satisfies` and `!` are seen through;
 - the properties of the return type, when it is written inline or declared in the same file. `Promise<T>` counts as `T`.
+
+An object written inline as a property's value, such as `calendar: { onPress, markedDates }` or `calendar: { onPress: () => void; markedDates: Dates }` in the return type, counts as its own properties (an empty one as 1), so grouping values into nested objects does not lower the count.
+A property whose value is a variable or whose type is a named type, such as `user: User`, counts as 1.
 
 An object built in a variable and then returned is not counted unless the return type says so.
 

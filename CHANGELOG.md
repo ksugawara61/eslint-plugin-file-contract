@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `max-return-properties` and the `maxReturnProperties` of `file-contract`: An object literal nested in a returned object, or an object type written inline in the return type, now counts as its own properties instead of 1, so grouping values into nested objects such as `calendar: { onPress, markedDates }` no longer gets under the limit. This can report functions that passed before.
+- `file-contract`: `returnFunctions` also checks functions in object literals nested in the returned object.
+
 ## 0.0.8
 
 - New rule `cognitive-complexity`: limits the cognitive complexity of every function, counted as the `cognitiveComplexity` option of `file-contract` counts it, for files without a contract. Options: `max` (default 15), `variant` (`"sonar"` or `"biome"`) and `locale`. Temporary mode takes it as `cognitiveComplexity`.

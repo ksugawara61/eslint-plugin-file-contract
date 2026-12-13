@@ -10,6 +10,7 @@ import {
   type Node,
 } from "./ast.ts";
 import { HOOK_NAME } from "./hook-return.ts";
+import { unwrapExpression } from "./object-size.ts";
 
 export type ReturnedFunction = { name: string; node: Node };
 
@@ -115,6 +116,7 @@ const isFunctionValue = (
  * identifiers of consts (or function declarations) assigned one of those inside the function or at the top level,
  * and the second element destructured from `useState` / `useReducer`.
  * isFunctionHook tells whether a hook returns a function.
+ * Object literals nested in the returned object are looked into, so grouping does not hide a function.
  * Returns of nested functions, spreads and computed keys are ignored
  */
 export const returnedFunctions = (
@@ -126,14 +128,16 @@ export const returnedFunctions = (
     ...fileFunctionNames,
     ...localFunctionNames(fn, isFunctionHook),
   ]);
-  return returnedObjects(fn).flatMap((object) =>
+  const functionsIn = (object: ESTree.ObjectExpression): ReturnedFunction[] =>
     object.properties.flatMap((property) => {
       if (property.type !== "Property") return [];
+      const value = property.method ? null : unwrapExpression(property.value);
+      if (value?.type === "ObjectExpression") return functionsIn(value);
       const name = keyName(property);
       return name !== null &&
         isFunctionValue(property, functionNames, isFunctionHook)
         ? [{ name, node: property }]
         : [];
-    }),
-  );
+    });
+  return returnedObjects(fn).flatMap(functionsIn);
 };
