@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.9
+
 - `max-return-properties` and the `maxReturnProperties` of `file-contract`: An object literal nested in a returned object, or an object type written inline in the return type, now counts as its own properties instead of 1, so grouping values into nested objects such as `calendar: { onPress, markedDates }` no longer gets under the limit. This can report functions that passed before.
 - `file-contract`: `returnFunctions` also checks functions in object literals nested in the returned object.
 
