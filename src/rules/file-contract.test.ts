@@ -336,6 +336,29 @@ runRuleTests("file-contract", fileContract, {
       options: returnFunctionsOptions,
     },
     {
+      code: [
+        "export const useService = () => {",
+        "  const handleOpen = () => {};",
+        "  return {",
+        "    handleOpen,",
+        "    selector: { close: () => {}, handleOpen, sheet: { open: handleOpen } },",
+        "  };",
+        "};",
+      ].join("\n"),
+      errors: [
+        {
+          message:
+            "In service.ts, the function close in the object returned by function useService must be named handle*.",
+        },
+        {
+          message:
+            "In service.ts, the function open in the object returned by function useService must be named handle*.",
+        },
+      ],
+      name: "checks functions in objects nested in the returned object against returnFunctions",
+      options: returnFunctionsOptions,
+    },
+    {
       code: "export const useService = () => ({ press: () => {} });",
       errors: 1,
       name: "also checks functions in an object returned by an expression body against returnFunctions",
@@ -1041,6 +1064,17 @@ runRuleTests("file-contract", fileContract, {
         },
       ],
       name: "limits the return type and the returned object of an exported function",
+      options: sizeOptions,
+    },
+    {
+      code: "export const useMenu = () => { return { a: 1, calendar: { b: 2, c: 3 } }; };",
+      errors: [
+        {
+          message:
+            "In service.ts, function useMenu returns an object with 3 properties, but at most 2 are allowed. Split the function or the object.",
+        },
+      ],
+      name: "counts the properties of objects nested in the returned object",
       options: sizeOptions,
     },
     {
