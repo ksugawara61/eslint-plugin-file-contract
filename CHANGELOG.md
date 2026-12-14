@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Temporary mode: An entry with only `settings` sets them for every file, such as `{ settings: { "file-contract": { locale: "ja" } } }` for the message language of every rule. Both engines pass them to the rules.
+
 ## 0.0.10
 
 - `file-contract`: a top-level method chain that starts with a call in `sideEffects`, such as `scenarioTest(scenario).given(…).step(…)`, is allowed as that call.

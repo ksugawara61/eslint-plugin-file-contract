@@ -31,6 +31,14 @@ describe("validateTemporaryConfig", () => {
     expect(validateTemporaryConfig(config)).toBe(config);
   });
 
+  it("accepts a settings-only entry", () => {
+    const config = [
+      { settings: { "file-contract": { locale: "ja" } } },
+      { fileContract: { role: "service" }, files: ["src/*/service.ts"] },
+    ];
+    expect(validateTemporaryConfig(config)).toBe(config);
+  });
+
   it.each([
     [{}, "The config must be an array"],
     [[null], "config[0] must be an object"],
@@ -49,6 +57,11 @@ describe("validateTemporaryConfig", () => {
     [
       [{ allowedFiles: [], files: ["src/**"] }],
       "allowedFiles must be an object",
+    ],
+    [[{ settings: "ja" }], "config[0].settings must be an object"],
+    [
+      [{ files: ["src/**"], settings: { "file-contract": { locale: "ja" } } }],
+      "config[0] has settings with other keys",
     ],
   ])("rejects %j", (config, message) => {
     expect(() => validateTemporaryConfig(config)).toThrow(message);
@@ -93,6 +106,22 @@ describe("toFlatConfig", () => {
           ],
         },
       },
+    ]);
+  });
+});
+
+describe("toFlatConfig with settings", () => {
+  it("maps a settings entry to a flat config entry without files, so it applies to every file", () => {
+    const flat = toFlatConfig(
+      [
+        { settings: { "file-contract": { locale: "ja" } } },
+        { files: ["src/**"], maxParams: 3 },
+      ],
+      { parser: {}, plugin: {} },
+    );
+    expect(flat.slice(1)).toEqual([
+      { settings: { "file-contract": { locale: "ja" } } },
+      { files: ["src/**"], rules: { "max-params": ["error", 3] } },
     ]);
   });
 });
@@ -176,6 +205,30 @@ describe("toOxlintConfig", () => {
     expect(config.overrides).toEqual([
       { files: ["C:/project/src/**"], rules: { "max-params": ["error", 3] } },
     ]);
+  });
+
+  it("merges the settings entries into the top-level settings, later values winning", () => {
+    const config = toOxlintConfig(
+      [
+        { settings: { "file-contract": { locale: "en" }, other: { a: 1 } } },
+        { files: ["src/**"], maxParams: 3 },
+        { settings: { "file-contract": { locale: "ja" }, other: { b: 2 } } },
+      ],
+      options,
+    );
+    expect(config.settings).toEqual({
+      "file-contract": { locale: "ja" },
+      other: { a: 1, b: 2 },
+    });
+    expect(config.overrides).toEqual([
+      { files: ["/project/src/**"], rules: { "max-params": ["error", 3] } },
+    ]);
+  });
+
+  it("leaves out settings when no entry has them", () => {
+    expect(
+      toOxlintConfig([{ files: ["src/**"], maxParams: 3 }], options),
+    ).not.toHaveProperty("settings");
   });
 
   it("rejects an entry with both rules and ignores", () => {
