@@ -1147,6 +1147,7 @@ export const fileContract = defineRule({
               additionalProperties: false,
               properties: {
                 annotation: PATTERNS_SCHEMA,
+                asConst: { type: "boolean" },
                 call: PATTERNS_SCHEMA,
                 cognitiveComplexity: COGNITIVE_LIMIT_SCHEMA,
                 complexity: COMPLEXITY_LIMIT_SCHEMA,

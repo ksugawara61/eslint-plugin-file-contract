@@ -6,6 +6,8 @@ import { matchesTypePattern } from "./type-pattern.ts";
 
 export type SignatureEntry = {
   annotation?: string[];
+  /** Requires the initializer to be asserted `as const`, optionally followed by `satisfies`. */
+  asConst?: boolean;
   call?: string[];
   paramTypes?: string[];
   returns?: string[];
@@ -67,9 +69,30 @@ const SINGLE_CHECKS: SingleCheck[] = [
   },
 ];
 
+const isConstAssertion = (node: Node | null | undefined): boolean => {
+  if (node?.type === "TSSatisfiesExpression")
+    return isConstAssertion(node.expression);
+  return (
+    node?.type === "TSAsExpression" &&
+    node.typeAnnotation.type === "TSTypeReference" &&
+    node.typeAnnotation.typeName.type === "Identifier" &&
+    node.typeAnnotation.typeName.name === "const"
+  );
+};
+
+const checkAsConst = (
+  target: SignatureTarget,
+  entries: SignatureEntry[],
+  { messages, report, role }: SignatureContext,
+) => {
+  if (!entries.every((entry) => entry.asConst === true)) return;
+  if (isConstAssertion(target.declarator?.init)) return;
+  report(target.node, messages.notAsConst(role, target));
+};
+
 const patternsOf = (
   entries: SignatureEntry[],
-  key: keyof SignatureEntry,
+  key: Exclude<keyof SignatureEntry, "asConst">,
 ): string[] | null =>
   entries.some((entry) => entry[key] === undefined)
     ? null
@@ -91,7 +114,7 @@ const checkParamTypes = (
 };
 
 /**
- * Restricts the type annotation, `satisfies` type, initializer call, and return and parameter annotations of an export by type patterns.
+ * Restricts the type annotation, `as const` assertion, `satisfies` type, initializer call, and return and parameter annotations of an export by type patterns.
  * When several entries match, an aspect that any of them leaves open is not checked.
  */
 export const checkSignature = (
@@ -108,6 +131,7 @@ export const checkSignature = (
       context.messages.signature(context.role, target, key, patterns),
     );
   }
+  checkAsConst(target, entries, context);
   const paramPatterns = patternsOf(entries, "paramTypes");
   if (paramPatterns !== null) checkParamTypes(target, paramPatterns, context);
 };
