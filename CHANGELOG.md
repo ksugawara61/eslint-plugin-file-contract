@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.10
+
 - `file-contract`: a top-level method chain that starts with a call in `sideEffects`, such as `scenarioTest(scenario).given(…).step(…)`, is allowed as that call.
 
 ## 0.0.9
