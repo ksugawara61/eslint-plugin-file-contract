@@ -795,6 +795,12 @@ runRuleTests("file-contract", fileContract, {
       options,
     },
     {
+      code: "init().then(start);",
+      errors: 1,
+      name: "reports method chains that start with a call not in the allowlist",
+      options,
+    },
+    {
       code: "WebBrowser.maybeCompleteAuthSession;",
       errors: 1,
       name: "reports expression statements that are not calls",
@@ -1431,6 +1437,11 @@ export const transformPostsToSorted = (posts: PostsData, { order, reverse }: Opt
     {
       code: 'import * as WebBrowser from "@/libs/web-browser";\nWebBrowser.maybeCompleteAuthSession();',
       name: "does not report allowed side-effect calls",
+      options,
+    },
+    {
+      code: 'import * as WebBrowser from "@/libs/web-browser";\nWebBrowser.maybeCompleteAuthSession().then(done).catch(fail);',
+      name: "does not report method chains that start with an allowed side-effect call",
       options,
     },
     {

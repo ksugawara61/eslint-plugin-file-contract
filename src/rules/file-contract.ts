@@ -958,13 +958,29 @@ const checkExportDefault = (
   checker.reportStatement(statement);
 };
 
+/**
+ * The first call of a method chain, such as `a()` in `a().b().c()`, so a
+ * builder that starts with an allowed call counts as that call.
+ */
+const chainRootCallOf = (
+  expression: ESTree.CallExpression,
+): ESTree.CallExpression => {
+  const { callee } = expression;
+  return callee.type === "MemberExpression" &&
+    callee.object.type === "CallExpression"
+    ? chainRootCallOf(callee.object)
+    : expression;
+};
+
 const checkExpressionStatement = (
   statement: ESTree.ExpressionStatement,
   checker: Checker,
 ) => {
   const { expression } = statement;
   const callee =
-    expression.type === "CallExpression" ? calleeText(expression.callee) : null;
+    expression.type === "CallExpression"
+      ? calleeText(chainRootCallOf(expression).callee)
+      : null;
   if (callee === null || !checker.sideEffects.has(callee)) {
     checker.reportStatement(statement);
   }
