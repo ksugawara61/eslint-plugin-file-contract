@@ -265,18 +265,18 @@ oxlint is much faster. On a monorepo of about 2,600 TypeScript files, checking t
 Declares per role what a file may contain, and reports everything else.
 Use one config entry per role, matched to its files with `files` globs.
 
-| Option                | Description                                                                                                                       |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `role`                | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.             |
-| `imports`             | Modules that may be imported or re-exported. See [imports](#imports).                                                             |
-| `exports`             | Declarations that may be exported. See [exports](#exports).                                                                       |
-| `declarations`        | Kinds of non-exported top-level declarations: `"function"`, `"constant"` and `"type"`.                                            |
-| `defaultExport`       | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported. |
-| `sideEffects`         | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`.                                   |
-| `maxLines`            | The most lines a file may have. See [size limits](#size-limits).                                                                  |
-| `maxLinesPerFunction` | The most lines each function in the file may have. See [size limits](#size-limits).                                               |
-| `cognitiveComplexity` | The highest cognitive complexity each function in the file may have. See [size limits](#size-limits).                             |
-| `locale`              | Message language: `"en"` (default) or `"ja"`.                                                                                     |
+| Option                | Description                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`                | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.                                                                       |
+| `imports`             | Modules that may be imported or re-exported. See [imports](#imports).                                                                                                                       |
+| `exports`             | Declarations that may be exported. See [exports](#exports).                                                                                                                                 |
+| `declarations`        | Kinds of non-exported top-level declarations: `"function"`, `"constant"` and `"type"`.                                                                                                      |
+| `defaultExport`       | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported.                                                           |
+| `sideEffects`         | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`. A method chain on the call, such as `scenarioTest(s).given(…).step(…)`, counts as the call. |
+| `maxLines`            | The most lines a file may have. See [size limits](#size-limits).                                                                                                                            |
+| `maxLinesPerFunction` | The most lines each function in the file may have. See [size limits](#size-limits).                                                                                                         |
+| `cognitiveComplexity` | The highest cognitive complexity each function in the file may have. See [size limits](#size-limits).                                                                                       |
+| `locale`              | Message language: `"en"` (default) or `"ja"`.                                                                                                                                               |
 
 An omitted option allows nothing.
 `let`, `class`, `export *` and value re-exports from another module (`export { a } from "./a"`) are always reported.
