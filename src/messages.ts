@@ -96,6 +96,7 @@ export type Messages = {
     returnedName: string,
     patterns: string[],
   ) => string;
+  notAsConst: (role: string, subject: Subject) => string;
   signature: (
     role: string,
     subject: Subject,
@@ -259,6 +260,8 @@ const en: Messages = {
   },
   returnFunctionName: (role, functionName, returnedName, patterns) =>
     `In ${role}, the function ${returnedName} in the object returned by function ${functionName} must be named ${alternatives(patterns)}.`,
+  notAsConst: (role, subject) =>
+    `In ${role}, the initializer of ${enSubject(subject)} must end with \`as const\` (optionally followed by \`satisfies\`).`,
   signature: (role, subject, check, patterns) =>
     `In ${role}, the ${EN_SIGNATURE[check]} of ${enSubject(subject)} must be ${alternatives(patterns)}.`,
   statementNotAllowed: (role, allowed) =>
@@ -382,6 +385,8 @@ const ja: Messages = {
   },
   returnFunctionName: (role, functionName, returnedName, patterns) =>
     `${role} では関数 ${functionName} が返すオブジェクトの関数 ${returnedName} の名前を ${alternatives(patterns)} にしてください。`,
+  notAsConst: (role, subject) =>
+    `${role} では${jaSubject(subject)} の初期値に as const を付けてください（後ろに satisfies を続けられます）。`,
   signature: (role, subject, check, patterns) =>
     `${role} では${jaSubject(subject)} の${JA_SIGNATURE[check]}を ${alternatives(patterns)} にしてください。`,
   statementNotAllowed: (role, allowed) =>

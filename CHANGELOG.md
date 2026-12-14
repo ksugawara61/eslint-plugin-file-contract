@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `file-contract`: An `exports` entry takes `asConst: true`, which requires the initializer to be asserted `as const`, optionally followed by `satisfies`, such as `{ … } as const satisfies Record<string, Route>`. Combine it with `satisfies` to require both.
+
 ## 0.0.10
 
 - `file-contract`: a top-level method chain that starts with a call in `sideEffects`, such as `scenarioTest(scenario).given(…).step(…)`, is allowed as that call.

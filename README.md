@@ -306,6 +306,7 @@ When an export matches several entries, an aspect that any of them leaves open i
 | `definition`          | A type pattern for the right-hand side of a type alias, such as `"z.infer<typeof *>"`. Interfaces and re-exported types never match. |
 | `annotation`          | Type patterns for the variable's annotation, such as `["FC", "FC<Props>"]`. Variables without one are reported.                      |
 | `satisfies`           | Type patterns for the initializer's `satisfies` type. Initializers without `satisfies` are reported.                                 |
+| `asConst`             | With `true`, the initializer must be `as const`, optionally followed by `satisfies`, such as `{ a: 1 } as const satisfies T`.        |
 | `call`                | Patterns for the function the initializer calls, such as `["defineSpec"]`.                                                           |
 | `returns`             | Type patterns for a function's return annotation. Functions without one are reported.                                                |
 | `paramTypes`          | Type patterns for each parameter's annotation. Parameters without one are reported.                                                  |
