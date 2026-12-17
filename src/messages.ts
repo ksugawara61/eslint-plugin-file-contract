@@ -74,6 +74,10 @@ export type Messages = {
   importTypeOnly: (role: string, source: string) => string;
   kind: Record<DeclarationKind, string>;
   none: string;
+  /** An allowed import or export that comes from the shared role a rule extends. */
+  inheritedEntry: (entry: string, base: string) => string;
+  /** The role named in messages when it extends a shared role. */
+  roleExtending: (role: string, base: string) => string;
   optionsParam: (
     role: string,
     functionName: string,
@@ -245,6 +249,8 @@ const en: Messages = {
     `${role} can only import types from "${source}". Use \`import type\`.`,
   kind: EN_KIND,
   none: "none",
+  inheritedEntry: (entry, base) => `${entry} [${base}]`,
+  roleExtending: (role, base) => `${role} (extends ${base})`,
   optionsParam: (role, functionName, position, problem, maxProperties) => {
     const options = `the options object (${enOrdinal(position)} parameter) of function ${functionName}`;
     switch (problem.kind) {
@@ -405,6 +411,8 @@ const ja: Messages = {
     `${role} では "${source}" から型しか import できません。\`import type\` にしてください。`,
   kind: JA_KIND,
   none: "なし",
+  inheritedEntry: (entry, base) => `${entry}［${base}］`,
+  roleExtending: (role, base) => `${role}（${base} を継承）`,
   optionsParam: (role, functionName, position, problem, maxProperties) =>
     `${role} では関数 ${functionName} の第 ${position} 引数（options）${jaOptionsProblem(problem, maxProperties)}`,
   paramNotDerived: (

@@ -279,6 +279,7 @@ Use one config entry per role, matched to its files with `files` globs.
 | `maxLinesPerFunction` | The most lines each function in the file may have. See [size limits](#size-limits).                                                                                                         |
 | `cognitiveComplexity` | The highest cognitive complexity each function in the file may have. See [size limits](#size-limits).                                                                                       |
 | `locale`              | Message language: `"en"` (default) or `"ja"`.                                                                                                                                               |
+| `extends`             | The name of a shared contract in `settings["file-contract"].roles` to start from. See [shared roles](#shared-roles).                                                                        |
 
 An omitted option allows nothing.
 `let`, `class`, `export *` and value re-exports from another module (`export { a } from "./a"`) are always reported.
@@ -409,6 +410,46 @@ A group lists entries with a `kind`; it cannot contain another group.
 The keys of those entries are checked, but not their values.
 A group that is not defined stops the lint with an error.
 In the [temporary mode](#temporary-mode-without-installing), put the groups in a `settings` entry, as for [import groups](#import-groups).
+
+#### Shared roles
+
+Write a contract once in `settings["file-contract"].roles`, and start a rule from it with `extends`.
+The rule's `imports`, `exports`, `declarations` and `sideEffects` come after the shared role's.
+Its other options, such as `maxLines`, replace the shared role's.
+
+```json
+{
+  "settings": {
+    "file-contract": {
+      "roles": {
+        "service": {
+          "declarations": ["type"],
+          "exports": [{ "group": "service" }],
+          "imports": [{ "from": "react" }, { "from": "./graphqls/*" }]
+        }
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "extends": "service",
+  "imports": [{ "from": "@/libs/form" }],
+  "role": "feature service.ts"
+}
+```
+
+```text
+feature service.ts (extends service) cannot import "@/libs/fetcher". Allowed imports: react [service], ./graphqls/* [service], @/libs/form.
+```
+
+Messages name the shared role after the rule's `role`, and mark each allowed import and export that comes from it with `[service]`.
+A report still lists everything the file may import and export, and says which part to change in the shared role and which in the rule.
+A shared role cannot extend another role, and has no `role` or `locale` of its own.
+A role that is not defined stops the lint with an error.
+In the [temporary mode](#temporary-mode-without-installing), put the roles in a `settings` entry, as for [import groups](#import-groups).
 
 #### Patterns
 
