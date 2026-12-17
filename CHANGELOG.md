@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `file-contract`: Name groups of modules in `settings["file-contract"].importGroups` and allow them with `{ group: "shared.ui" }` in `imports`. Messages list a group by its name and its modules. A group entry takes `names`, `not` and `typeOnly`, which apply to each module in the group.
+
 ## 0.0.12
 
 - Temporary mode: An entry with only `settings` sets them for every file, such as `{ settings: { "file-contract": { locale: "ja" } } }` for the message language of every rule. Both engines pass them to the rules.

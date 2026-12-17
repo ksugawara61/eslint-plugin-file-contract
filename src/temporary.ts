@@ -10,13 +10,17 @@ import type { FileContractOptions } from "./rules/file-contract.ts";
 import type { FilesPerDirectoryOptions } from "./rules/files-per-directory.ts";
 import type { MaxParamPropertiesOptions } from "./rules/max-param-properties.ts";
 import type { MaxReturnPropertiesOptions } from "./rules/max-return-properties.ts";
+import type { ImportGroups } from "./utils/import-groups.ts";
 
 /** Options of an ESLint core rule that takes a number or an object, such as `complexity`. */
 export type CoreLimitOptions = number | Record<string, unknown>;
 
-/** Shared settings, such as `{ "file-contract": { locale: "ja" } }` for the message language of every rule. */
+/**
+ * Shared settings, such as `{ "file-contract": { locale: "ja" } }` for the message language of every rule,
+ * or `importGroups` to name groups of modules that `imports` entries can allow by `{ group }`.
+ */
 export type TemporarySettings = {
-  "file-contract"?: { locale?: Locale };
+  "file-contract"?: { importGroups?: ImportGroups; locale?: Locale };
   [name: string]: unknown;
 };
 

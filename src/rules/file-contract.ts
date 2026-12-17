@@ -35,6 +35,13 @@ import {
 import { globToRegExp } from "../utils/glob.ts";
 import { createHookReturnResolver } from "../utils/hook-return.ts";
 import {
+  type ExpandedImports,
+  expandImports,
+  type ImportEntry,
+  type ImportGroups,
+  resolveImportGroups,
+} from "../utils/import-groups.ts";
+import {
   countedLines,
   fileLineRange,
   LINE_LIMIT_SCHEMA,
@@ -72,13 +79,6 @@ import {
   normalizeTypeText,
   typePatternToRegExp,
 } from "../utils/type-pattern.ts";
-
-export type ImportEntry = {
-  from: string;
-  names?: string[];
-  not?: string[];
-  typeOnly?: boolean;
-};
 
 export type ParamTypeEntry = { from: string; names?: string[] };
 
@@ -234,7 +234,11 @@ const localName = (specifier: ESTree.ExportSpecifier): string =>
 const listOrNone = (messages: Messages, items: string[]) =>
   items.length > 0 ? items.join(", ") : messages.none;
 
-const describeContract = (options: FileContractOptions, messages: Messages) => {
+const describeContract = (
+  options: FileContractOptions,
+  imports: ExpandedImports,
+  messages: Messages,
+) => {
   const declarations = options.declarations ?? [];
   const declarationLabels = declarations.map((kind) => messages.kind[kind]);
   return {
@@ -245,7 +249,7 @@ const describeContract = (options: FileContractOptions, messages: Messages) => {
     ),
     allowedImports: listOrNone(
       messages,
-      (options.imports ?? []).map(messages.describeImport),
+      imports.descriptions.map(messages.describeImport),
     ),
     allowedStatements: listOrNone(messages, [
       "import",
@@ -757,10 +761,16 @@ const createExportChecker = (
 
 const createChecker = (
   options: FileContractOptions,
+  importGroups: ImportGroups,
   report: Report,
   textOf: TextOf,
 ) => {
-  const imports = (options.imports ?? []).map((entry) => ({
+  const expandedImports = expandImports(
+    options.imports ?? [],
+    importGroups,
+    options.role,
+  );
+  const imports = expandedImports.entries.map((entry) => ({
     entry,
     excluded: (entry.not ?? []).map(globToRegExp),
     names: entry.names?.map(globToRegExp) ?? null,
@@ -776,7 +786,7 @@ const createChecker = (
     allowedExports,
     allowedImports,
     allowedStatements,
-  } = describeContract(options, messages);
+  } = describeContract(options, expandedImports, messages);
 
   const checkValueNames = (
     node: Node,
@@ -1074,8 +1084,11 @@ export const fileContract = defineRule({
             }
           : { message, node },
       );
-    const checker = createChecker(options, report, (node) =>
-      context.sourceCode.getText(node),
+    const checker = createChecker(
+      options,
+      resolveImportGroups(context.settings),
+      report,
+      (node) => context.sourceCode.getText(node),
     );
     return {
       Program: (program) => {
@@ -1200,13 +1213,14 @@ export const fileContract = defineRule({
           imports: {
             items: {
               additionalProperties: false,
+              oneOf: [{ required: ["from"] }, { required: ["group"] }],
               properties: {
                 from: { type: "string" },
+                group: { type: "string" },
                 names: { items: { type: "string" }, type: "array" },
                 not: { items: { type: "string" }, type: "array" },
                 typeOnly: { type: "boolean" },
               },
-              required: ["from"],
               type: "object",
             },
             type: "array",

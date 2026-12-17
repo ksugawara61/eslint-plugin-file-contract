@@ -8,12 +8,23 @@ export type Subject = { kind: DeclarationKind; name: string };
 
 export type SignatureCheck = "annotation" | "call" | "returns" | "satisfies";
 
-export type ImportDescription = {
+export type ImportSourceDescription = {
   from: string;
   names?: string[];
   not?: string[];
   typeOnly?: boolean;
 };
+
+/** A named group, with the entries it stands for and the restrictions the import entry adds. */
+export type ImportGroupDescription = Omit<ImportSourceDescription, "from"> & {
+  group: string;
+  members: ImportSourceDescription[];
+};
+
+/** An import entry: a glob, or a named group. */
+export type ImportDescription =
+  | ImportSourceDescription
+  | ImportGroupDescription;
 
 export type ExportDescription = {
   definition?: string;
@@ -185,6 +196,17 @@ const capitalize = (text: string) =>
 const enInRole = (role: string | undefined, subject: string) =>
   role === undefined ? capitalize(subject) : `In ${role}, ${subject}`;
 
+const enImportSource = ({
+  from,
+  names,
+  not,
+  typeOnly,
+}: ImportSourceDescription) => {
+  const source = not ? `${from} (except ${alternatives(not)})` : from;
+  if (typeOnly) return `${source} (types only)`;
+  return names ? `${source} (values ${alternatives(names)} only)` : source;
+};
+
 const en: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
     `${role} cannot declare ${enSubject(subject)}. Allowed declarations: ${allowed}.`,
@@ -193,10 +215,11 @@ const en: Messages = {
     const label = name ? `${EN_KIND[kind]} ${name}` : EN_KIND[kind];
     return definition ? `${label} (defined as ${definition} only)` : label;
   },
-  describeImport: ({ from, names, not, typeOnly }) => {
-    const source = not ? `${from} (except ${alternatives(not)})` : from;
-    if (typeOnly) return `${source} (types only)`;
-    return names ? `${source} (values ${alternatives(names)} only)` : source;
+  describeImport: (entry) => {
+    if (!("group" in entry)) return enImportSource(entry);
+    const { group, members, ...restrictions } = entry;
+    const from = `${group} (${members.map(enImportSource).join(", ")})`;
+    return enImportSource({ ...restrictions, from });
   },
   describeParamType: ({ from, names }) =>
     names ? `${alternatives(names)} from ${from}` : from,
@@ -328,6 +351,17 @@ const jaFunction = (name: string | undefined) =>
 const jaInRole = (role: string | undefined) =>
   role === undefined ? "" : `${role} では`;
 
+const jaImportSource = ({
+  from,
+  names,
+  not,
+  typeOnly,
+}: ImportSourceDescription) => {
+  const source = not ? `${from}（${alternatives(not)} を除く）` : from;
+  if (typeOnly) return `${source}（型のみ）`;
+  return names ? `${source}（値は ${alternatives(names)} のみ）` : source;
+};
+
 const ja: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
     `${role} では${jaSubject(subject)} を宣言できません。宣言できるのは ${allowed} です。`,
@@ -336,10 +370,11 @@ const ja: Messages = {
     const label = name ? `${JA_KIND[kind]} ${name}` : JA_KIND[kind];
     return definition ? `${label}（定義は ${definition} のみ）` : label;
   },
-  describeImport: ({ from, names, not, typeOnly }) => {
-    const source = not ? `${from}（${alternatives(not)} を除く）` : from;
-    if (typeOnly) return `${source}（型のみ）`;
-    return names ? `${source}（値は ${alternatives(names)} のみ）` : source;
+  describeImport: (entry) => {
+    if (!("group" in entry)) return jaImportSource(entry);
+    const { group, members, ...restrictions } = entry;
+    const from = `${group}（${members.map(jaImportSource).join(", ")}）`;
+    return jaImportSource({ ...restrictions, from });
   },
   describeParamType: ({ from, names }) =>
     names ? `${from} の ${alternatives(names)}` : from,
