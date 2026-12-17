@@ -287,14 +287,54 @@ An omitted option allows nothing.
 
 Each entry allows the modules that match it.
 
-| Field      | Description                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------ |
-| `from`     | **Required.** A glob for the module specifier, such as `"react"`, `"./schema"` or `"@/libs/**"`. |
-| `not`      | Globs to subtract from `from`.                                                                   |
-| `typeOnly` | When `true`, only `import type` is allowed.                                                      |
-| `names`    | Globs for the names that may be imported as values. Type imports are not restricted.             |
+| Field      | Description                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| `from`     | A glob for the module specifier, such as `"react"`, `"./schema"` or `"@/libs/**"`. Required unless `group` is set. |
+| `group`    | The name of a group in `settings["file-contract"].importGroups`. See [import groups](#import-groups).              |
+| `not`      | Globs to subtract from `from`.                                                                                     |
+| `typeOnly` | When `true`, only `import type` is allowed.                                                                        |
+| `names`    | Globs for the names that may be imported as values. Type imports are not restricted.                               |
 
 A side-effect import (`import "./polyfill"`) and an import mixing types and values count as value imports.
+
+#### Import groups
+
+Name groups of modules once in `settings["file-contract"].importGroups`, and allow them in any role with `{ group }`.
+Messages list a group by its name and its modules, so a report says what kind of module may be imported.
+
+```json
+{
+  "settings": {
+    "file-contract": {
+      "importGroups": {
+        "shared.ui": [
+          { "from": "@/shared/features/*" },
+          { "from": "@/shared/components/*" }
+        ],
+        "ui": [{ "from": "@acme/ui" }]
+      }
+    }
+  }
+}
+```
+
+```json
+"imports": [
+  { "group": "shared.ui" },
+  { "group": "ui", "names": ["use*"] },
+  { "from": "react" }
+]
+```
+
+```text
+feature service.ts cannot import "swr". Allowed imports: shared.ui (@/shared/features/*, @/shared/components/*), ui (@acme/ui) (values use* only), react.
+```
+
+A group entry takes `names`, `not` and `typeOnly` like a `from` entry.
+`names` and `typeOnly` replace those of each module in the group, and `not` is added to theirs.
+A group lists `from` entries only; it cannot contain another group.
+A group that is not defined stops the lint with an error.
+In the [temporary mode](#temporary-mode-without-installing), put the groups in a `settings` entry.
 
 #### exports
 

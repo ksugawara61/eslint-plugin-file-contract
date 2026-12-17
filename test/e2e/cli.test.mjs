@@ -204,3 +204,28 @@ test("the temporary mode passes a settings entry to every rule with oxlint", () 
   assert.deepEqual(sorted(oxlintReports(stdout)), EXPECTED_JA);
   assert.equal(status, 1);
 });
+
+const EXPECTED_GROUPS = EXPECTED.map(([file, rule, message]) => [
+  file,
+  rule,
+  message.replace("Allowed imports: react.", "Allowed imports: react (react)."),
+]);
+
+for (const engine of ["eslint", "oxlint"]) {
+  test(`the temporary mode passes import groups in settings to file-contract with ${engine}`, () => {
+    const cli = join(root, "dist/cli.js");
+    const { status, stdout } = spawn(process.execPath, [
+      cli,
+      "--engine",
+      engine,
+      "--config",
+      "import-groups.config.mjs",
+      "--format",
+      "json",
+    ]);
+    const reports =
+      engine === "eslint" ? eslintReports(stdout) : oxlintReports(stdout);
+    assert.deepEqual(sorted(reports), EXPECTED_GROUPS);
+    assert.equal(status, 1);
+  });
+}

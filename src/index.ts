@@ -51,7 +51,6 @@ export type { CognitiveComplexityOptions } from "./rules/cognitive-complexity.ts
 export type {
   ExportEntry,
   FileContractOptions,
-  ImportEntry,
   OptionsParamEntry,
   ParamTypeEntry,
   PropValuesEntry,
@@ -61,5 +60,11 @@ export type {
   FilesPerDirectoryOptions,
 } from "./rules/files-per-directory.ts";
 export type { SignatureEntry } from "./utils/export-signature.ts";
+export type {
+  ImportEntry,
+  ImportFromEntry,
+  ImportGroupEntry,
+  ImportGroups,
+} from "./utils/import-groups.ts";
 export type { MaxParamPropertiesOptions } from "./rules/max-param-properties.ts";
 export type { MaxReturnPropertiesOptions } from "./rules/max-return-properties.ts";
