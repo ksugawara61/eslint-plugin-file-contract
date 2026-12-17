@@ -9,6 +9,7 @@ const settings: { "file-contract": { [key: string]: Json } } = {
     roles: {
       service: {
         declarations: ["type"],
+        exports: [{ kind: "function", name: "useService" }],
         imports: [{ from: "react" }, { group: "libs.auth" }],
       },
     },
@@ -16,6 +17,7 @@ const settings: { "file-contract": { [key: string]: Json } } = {
 };
 
 const contract: Json = {
+  exports: [{ kind: "type", name: "Params" }],
   extends: "service",
   imports: [{ from: "./graphqls/*" }],
   role: "sub の service.ts",
@@ -28,10 +30,10 @@ runRuleTests("file-contract", fileContract, {
       errors: [
         {
           message:
-            'sub の service.ts (extends service) cannot import "@/libs/fetcher". Allowed imports: react, libs.auth (@/libs/auth), ./graphqls/*.',
+            'sub の service.ts (extends service) cannot import "@/libs/fetcher". Allowed imports: react [service], libs.auth (@/libs/auth) [service], ./graphqls/*.',
         },
       ],
-      name: "names the shared role and lists its imports first",
+      name: "names the shared role and marks the imports that come from it",
       options: [contract],
       settings,
     },
@@ -40,7 +42,7 @@ runRuleTests("file-contract", fileContract, {
       errors: [
         {
           message:
-            'sub の service.ts（service を継承） では "@/libs/fetcher" を import できません。import できるのは react, libs.auth（@/libs/auth）, ./graphqls/* です。',
+            'sub の service.ts（service を継承） では "@/libs/fetcher" を import できません。import できるのは react［service］, libs.auth（@/libs/auth）［service］, ./graphqls/* です。',
         },
       ],
       name: "names the shared role in Japanese",
@@ -48,6 +50,18 @@ runRuleTests("file-contract", fileContract, {
       settings: {
         "file-contract": { ...settings["file-contract"], locale: "ja" },
       },
+    },
+    {
+      code: "export const fetchItems = () => [];",
+      errors: [
+        {
+          message:
+            "sub の service.ts (extends service) cannot export function fetchItems. Allowed exports: function useService [service], type Params.",
+        },
+      ],
+      name: "marks the exports that come from the shared role",
+      options: [contract],
+      settings,
     },
     {
       code: "const value = 1;",

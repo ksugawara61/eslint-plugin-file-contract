@@ -86,3 +86,20 @@ export const applyRole = (
   );
   return { ...base, ...options, ...lists };
 };
+
+/** How many of the merged imports and exports come first from the shared role, for messages. */
+export type Inherited = { exports: number; imports: number; role: string };
+
+/** The shared role that `options.extends` names, and how many of its imports and exports the merged options start with. */
+export const inheritedOf = (
+  options: FileContractOptions,
+  roles: Roles,
+): Inherited | undefined => {
+  if (options.extends === undefined) return undefined;
+  const base = roles[options.extends];
+  return {
+    exports: base?.exports?.length ?? 0,
+    imports: base?.imports?.length ?? 0,
+    role: options.extends,
+  };
+};

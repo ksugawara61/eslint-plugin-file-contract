@@ -442,10 +442,11 @@ Its other options, such as `maxLines`, replace the shared role's.
 ```
 
 ```text
-feature service.ts (extends service) cannot import "@/libs/fetcher". Allowed imports: react, ./graphqls/*, @/libs/form.
+feature service.ts (extends service) cannot import "@/libs/fetcher". Allowed imports: react [service], ./graphqls/* [service], @/libs/form.
 ```
 
-Messages name the shared role after the rule's `role`, so a report says where the contract comes from.
+Messages name the shared role after the rule's `role`, and mark each allowed import and export that comes from it with `[service]`.
+A report still lists everything the file may import and export, and says which part to change in the shared role and which in the rule.
 A shared role cannot extend another role, and has no `role` or `locale` of its own.
 A role that is not defined stops the lint with an error.
 In the [temporary mode](#temporary-mode-without-installing), put the roles in a `settings` entry, as for [import groups](#import-groups).

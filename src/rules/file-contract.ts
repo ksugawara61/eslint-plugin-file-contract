@@ -75,7 +75,12 @@ import {
   type FunctionHookResolver,
   returnedFunctions,
 } from "../utils/returned-functions.ts";
-import { applyRole, resolveRoles } from "../utils/roles.ts";
+import {
+  applyRole,
+  type Inherited,
+  inheritedOf,
+  resolveRoles,
+} from "../utils/roles.ts";
 import {
   collectImportedTypes,
   type FunctionNode,
@@ -251,18 +256,29 @@ const describeContract = (
   options: FileContractOptions,
   { exports, imports }: { exports: ExpandedExports; imports: ExpandedImports },
   messages: Messages,
+  inherited: Inherited | undefined,
 ) => {
+  const markInherited =
+    (count: number) =>
+    (text: string, index: number): string =>
+      inherited && index < count
+        ? messages.inheritedEntry(text, inherited.role)
+        : text;
   const declarations = options.declarations ?? [];
   const declarationLabels = declarations.map((kind) => messages.kind[kind]);
   return {
     allowedDeclarations: listOrNone(messages, declarationLabels),
     allowedExports: listOrNone(
       messages,
-      exports.descriptions.map(messages.describeExport),
+      exports.descriptions
+        .map(messages.describeExport)
+        .map(markInherited(inherited?.exports ?? 0)),
     ),
     allowedImports: listOrNone(
       messages,
-      imports.descriptions.map(messages.describeImport),
+      imports.descriptions
+        .map(messages.describeImport)
+        .map(markInherited(inherited?.imports ?? 0)),
     ),
     allowedStatements: listOrNone(messages, [
       "import",
@@ -782,6 +798,7 @@ const createChecker = (
   groups: ContractGroups,
   report: Report,
   textOf: TextOf,
+  inherited?: Inherited,
 ) => {
   const expandedImports = expandImports(
     options.imports ?? [],
@@ -813,6 +830,7 @@ const createChecker = (
     options,
     { exports: expandedExports, imports: expandedImports },
     messages,
+    inherited,
   );
 
   const checkValueNames = (
@@ -1154,7 +1172,8 @@ export const fileContract = defineRule({
     const [rawOptions] = context.options as [FileContractOptions?];
     if (!rawOptions) return {};
     const locale = resolveLocale(rawOptions.locale, context.settings);
-    const extended = applyRole(rawOptions, resolveRoles(context.settings));
+    const roles = resolveRoles(context.settings);
+    const extended = applyRole(rawOptions, roles);
     const options = {
       ...extended,
       locale,
@@ -1183,6 +1202,7 @@ export const fileContract = defineRule({
       },
       report,
       (node) => context.sourceCode.getText(node),
+      inheritedOf(rawOptions, roles),
     );
     return {
       Program: (program) => {
