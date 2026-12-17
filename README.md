@@ -200,6 +200,8 @@ export default [
 
 Each entry takes `files`, `ignores`, and the options of [`fileContract`](#file-contract), [`allowedFiles`](#allowed-files), [`filesPerDirectory`](#files-per-directory), [`maxParamProperties`](#max-param-properties), [`maxReturnProperties`](#max-return-properties) and [`cognitiveComplexity`](#cognitive-complexity).
 An entry with only `ignores` ignores those files everywhere.
+An entry with only `settings` sets them for every file, such as the message language of every rule (see [Messages in Japanese](#messages-in-japanese)).
+It cannot be limited to some files, since oxlint takes settings only at the top level of its config.
 
 The size of a role's files and exported functions goes in its contract, as above: see [size limits](#size-limits).
 These limits work the same with ESLint and oxlint, and their messages name the role.
@@ -681,6 +683,19 @@ To set it once for every rule of the plugin, use `settings`; a rule's own `local
 {
   "settings": { "file-contract": { "locale": "ja" } }
 }
+```
+
+In the [temporary mode](#temporary-mode-without-installing), put it in an entry of its own:
+
+```js
+// file-contract.config.mjs
+export default [
+  { settings: { "file-contract": { locale: "ja" } } },
+  {
+    files: ["src/features/*/service.ts"],
+    fileContract: { role: "feature service.ts" },
+  },
+];
 ```
 
 ```text

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Temporary mode: An entry with only `settings` sets them for every file, such as `{ settings: { "file-contract": { locale: "ja" } } }` for the message language of every rule. Both engines pass them to the rules.
+
 ## 0.0.11
 
 - `file-contract`: An `exports` entry takes `asConst: true`, which requires the initializer to be asserted `as const`, optionally followed by `satisfies`, such as `{ … } as const satisfies Record<string, Route>`. Combine it with `satisfies` to require both.

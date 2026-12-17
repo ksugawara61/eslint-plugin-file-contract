@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { Locale } from "./messages.ts";
 import type { AllowedFilesOptions } from "./rules/allowed-files.ts";
 import type { CognitiveComplexityOptions } from "./rules/cognitive-complexity.ts";
 import type { FileContractOptions } from "./rules/file-contract.ts";
@@ -13,9 +14,16 @@ import type { MaxReturnPropertiesOptions } from "./rules/max-return-properties.t
 /** Options of an ESLint core rule that takes a number or an object, such as `complexity`. */
 export type CoreLimitOptions = number | Record<string, unknown>;
 
+/** Shared settings, such as `{ "file-contract": { locale: "ja" } }` for the message language of every rule. */
+export type TemporarySettings = {
+  "file-contract"?: { locale?: Locale };
+  [name: string]: unknown;
+};
+
 /**
  * One entry of a temporary config.
  * An entry with only `ignores` ignores those files everywhere, as in ESLint's flat config.
+ * An entry with only `settings` sets them for every file.
  */
 export type TemporaryConfigEntry = {
   allowedFiles?: AllowedFilesOptions;
@@ -34,6 +42,7 @@ export type TemporaryConfigEntry = {
   /** Options of ESLint's `max-params`. */
   maxParams?: CoreLimitOptions;
   maxReturnProperties?: MaxReturnPropertiesOptions;
+  settings?: TemporarySettings;
 };
 
 export type TemporaryConfig = TemporaryConfigEntry[];
@@ -64,7 +73,7 @@ const RULES = [
 
 const RULE_KEYS: readonly string[] = RULES.map(({ key }) => key);
 
-const ENTRY_KEYS = new Set(["files", "ignores", ...RULE_KEYS]);
+const ENTRY_KEYS = new Set(["files", "ignores", "settings", ...RULE_KEYS]);
 
 const LINTED_FILES = ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"];
 
@@ -87,9 +96,21 @@ export const validateTemporaryConfig = (config: unknown): TemporaryConfig => {
     for (const key of Object.keys(entry)) {
       if (!ENTRY_KEYS.has(key)) {
         throw new TypeError(
-          `${at} has an unknown key "${key}". Use files, ignores, ${RULE_KEYS.join(", ")}.`,
+          `${at} has an unknown key "${key}". Use files, ignores, settings, ${RULE_KEYS.join(", ")}.`,
         );
       }
+    }
+    if (entry.settings !== undefined) {
+      if (!isObject(entry.settings)) {
+        throw new TypeError(`${at}.settings must be an object.`);
+      }
+      // oxlint takes settings only at the top level of its config, so they cannot be limited to files.
+      if (Object.keys(entry).length > 1) {
+        throw new TypeError(
+          `${at} has settings with other keys. Put settings in an entry of their own: they apply to every file.`,
+        );
+      }
+      return;
     }
     if (entry.files !== undefined && !isStringArray(entry.files)) {
       throw new TypeError(`${at}.files must be an array of globs.`);
@@ -105,7 +126,7 @@ export const validateTemporaryConfig = (config: unknown): TemporaryConfig => {
     }
     if (!hasRule && entry.ignores === undefined) {
       throw new TypeError(
-        `${at} needs a rule (${RULE_KEYS.join(", ")}), or only ignores to ignore files.`,
+        `${at} needs a rule (${RULE_KEYS.join(", ")}), only ignores to ignore files, or only settings.`,
       );
     }
     for (const { key, ...rule } of RULES) {
@@ -149,6 +170,7 @@ export const toFlatConfig = (
     plugins: { "file-contract": plugin },
   },
   ...config.map((entry) => {
+    if (entry.settings) return { settings: entry.settings };
     const rules = rulesOf(entry);
     const flat: FlatConfigEntry = {};
     if (entry.files) flat.files = entry.files;
@@ -251,6 +273,22 @@ const anchorGlob = (cwd: string, glob: string): string => {
 
 export type OxlintConfig = Record<string, unknown>;
 
+/** Merges settings as ESLint merges them across flat config entries: objects deeply, later values winning. */
+const mergeSettings = (
+  base: Record<string, unknown>,
+  next: Record<string, unknown>,
+): Record<string, unknown> => {
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(next)) {
+    const current = merged[key];
+    merged[key] =
+      isObject(current) && isObject(value)
+        ? mergeSettings(current, value)
+        : value;
+  }
+  return merged;
+};
+
 /**
  * Turns a temporary config into an oxlint config that turns on only the configured rules.
  * The plugin is loaded from pluginPath through jsPlugins.
@@ -264,7 +302,12 @@ export const toOxlintConfig = (
     globs.map((glob) => anchorGlob(cwd, glob));
   const ignorePatterns: string[] = [];
   const overrides: Record<string, unknown>[] = [];
+  let settings: Record<string, unknown> = {};
   config.forEach((entry, index) => {
+    if (entry.settings) {
+      settings = mergeSettings(settings, entry.settings);
+      return;
+    }
     const rules = rulesOf(entry);
     if (Object.keys(rules).length === 0) {
       ignorePatterns.push(...anchor(entry.ignores ?? []));
@@ -285,5 +328,6 @@ export const toOxlintConfig = (
     jsPlugins: [pluginPath],
     overrides,
     plugins: [],
+    ...(Object.keys(settings).length > 0 && { settings }),
   };
 };

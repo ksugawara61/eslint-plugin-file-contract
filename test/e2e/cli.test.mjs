@@ -158,3 +158,49 @@ test("the temporary mode exits with 2 on an unknown engine", () => {
   assert.match(stderr, /Unknown engine "biome"/);
   assert.equal(status, 2);
 });
+
+const EXPECTED_JA = [
+  [
+    "src/features/menu/helper.ts",
+    "allowed-files",
+    'src/features に "menu/helper.ts" は置けません。置けるのは */index.tsx, */service.ts だけです。',
+  ],
+  [
+    "src/features/menu/index.tsx",
+    "file-contract",
+    "feature index.tsx では関数 Menu の props の関数 close（service.ts で宣言） の名前を on* にしてください。",
+  ],
+  [
+    "src/features/menu/service.ts",
+    "file-contract",
+    'feature service.ts では "swr" を import できません。import できるのは react です。',
+  ],
+];
+
+test("the temporary mode passes a settings entry to every rule with ESLint", () => {
+  const cli = join(root, "dist/cli.js");
+  const { status, stdout } = spawn(process.execPath, [
+    cli,
+    "--config",
+    "locale.config.mjs",
+    "--format",
+    "json",
+  ]);
+  assert.deepEqual(sorted(eslintReports(stdout)), EXPECTED_JA);
+  assert.equal(status, 1);
+});
+
+test("the temporary mode passes a settings entry to every rule with oxlint", () => {
+  const cli = join(root, "dist/cli.js");
+  const { status, stdout } = spawn(process.execPath, [
+    cli,
+    "--engine",
+    "oxlint",
+    "--config",
+    "locale.config.mjs",
+    "--format",
+    "json",
+  ]);
+  assert.deepEqual(sorted(oxlintReports(stdout)), EXPECTED_JA);
+  assert.equal(status, 1);
+});
