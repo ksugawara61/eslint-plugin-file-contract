@@ -29,6 +29,13 @@ import {
   normalizeComplexityLimit,
 } from "../utils/complexity.ts";
 import {
+  type ExpandedExports,
+  type ExportContractEntry,
+  type ExportGroups,
+  expandExports,
+  resolveExportGroups,
+} from "../utils/export-groups.ts";
+import {
   checkSignature,
   type SignatureEntry,
 } from "../utils/export-signature.ts";
@@ -114,7 +121,7 @@ export type ExportEntry = SignatureEntry & {
 export type FileContractOptions = {
   declarations?: DeclarationKind[];
   defaultExport?: boolean;
-  exports?: ExportEntry[];
+  exports?: ExportContractEntry[];
   imports?: ImportEntry[];
   /** The highest cognitive complexity each function in the file may have, nested ones included. */
   cognitiveComplexity?: CognitiveLimit;
@@ -236,7 +243,7 @@ const listOrNone = (messages: Messages, items: string[]) =>
 
 const describeContract = (
   options: FileContractOptions,
-  imports: ExpandedImports,
+  { exports, imports }: { exports: ExpandedExports; imports: ExpandedImports },
   messages: Messages,
 ) => {
   const declarations = options.declarations ?? [];
@@ -245,7 +252,7 @@ const describeContract = (
     allowedDeclarations: listOrNone(messages, declarationLabels),
     allowedExports: listOrNone(
       messages,
-      (options.exports ?? []).map(messages.describeExport),
+      exports.descriptions.map(messages.describeExport),
     ),
     allowedImports: listOrNone(
       messages,
@@ -690,11 +697,14 @@ const createSizeChecker =
 
 const createExportChecker = (
   options: FileContractOptions,
+  {
+    allowedExports,
+    entries: allowedEntries,
+  }: { allowedExports: string; entries: ExportEntry[] },
   report: Report,
   textOf: TextOf,
-  allowedExports: string,
 ) => {
-  const exports = (options.exports ?? []).map((entry) => ({
+  const exports = allowedEntries.map((entry) => ({
     definition: entry.definition ? typePatternToRegExp(entry.definition) : null,
     entry,
     pattern: entry.name ? globToRegExp(entry.name) : null,
@@ -759,15 +769,22 @@ const createExportChecker = (
   };
 };
 
+type ContractGroups = { exports: ExportGroups; imports: ImportGroups };
+
 const createChecker = (
   options: FileContractOptions,
-  importGroups: ImportGroups,
+  groups: ContractGroups,
   report: Report,
   textOf: TextOf,
 ) => {
   const expandedImports = expandImports(
     options.imports ?? [],
-    importGroups,
+    groups.imports,
+    options.role,
+  );
+  const expandedExports = expandExports(
+    options.exports ?? [],
+    groups.exports,
     options.role,
   );
   const imports = expandedImports.entries.map((entry) => ({
@@ -786,7 +803,11 @@ const createChecker = (
     allowedExports,
     allowedImports,
     allowedStatements,
-  } = describeContract(options, expandedImports, messages);
+  } = describeContract(
+    options,
+    { exports: expandedExports, imports: expandedImports },
+    messages,
+  );
 
   const checkValueNames = (
     node: Node,
@@ -844,7 +865,12 @@ const createChecker = (
 
   return {
     checkDeclaration,
-    checkExport: createExportChecker(options, report, textOf, allowedExports),
+    checkExport: createExportChecker(
+      options,
+      { allowedExports, entries: expandedExports.entries },
+      report,
+      textOf,
+    ),
     checkImport,
     defaultExport: options.defaultExport ?? false,
     reportStatement,
@@ -1052,6 +1078,59 @@ const collectTypeAliases = (locals: FileScope["locals"]) =>
 const collectFunctionNames = (locals: FileScope["locals"]) =>
   new Set([...locals.values()].flatMap(({ fn, name }) => (fn ? [name] : [])));
 
+const EXPORT_ENTRY_PROPERTIES = {
+  annotation: PATTERNS_SCHEMA,
+  asConst: { type: "boolean" },
+  call: PATTERNS_SCHEMA,
+  cognitiveComplexity: COGNITIVE_LIMIT_SCHEMA,
+  complexity: COMPLEXITY_LIMIT_SCHEMA,
+  definition: { type: "string" },
+  kind: DECLARATION_KIND_SCHEMA,
+  maxLinesPerFunction: LINE_LIMIT_SCHEMA,
+  maxParamProperties: { minimum: 0, type: "integer" },
+  maxReturnProperties: { minimum: 0, type: "integer" },
+  name: { type: "string" },
+  optionsParam: {
+    additionalProperties: false,
+    properties: {
+      maxProperties: { minimum: 1, type: "integer" },
+    },
+    required: ["maxProperties"],
+    type: "object",
+  },
+  params: {
+    items: {
+      additionalProperties: false,
+      properties: {
+        from: { type: "string" },
+        names: { items: { type: "string" }, type: "array" },
+      },
+      required: ["from"],
+      type: "object",
+    },
+    type: "array",
+  },
+  paramTypes: PATTERNS_SCHEMA,
+  propFunctions: PATTERNS_SCHEMA,
+  propValues: {
+    additionalProperties: false,
+    properties: {
+      arrays: { type: "boolean" },
+      slots: PATTERNS_SCHEMA,
+      types: PATTERNS_SCHEMA,
+    },
+    type: "object",
+  },
+  returnFunctions: PATTERNS_SCHEMA,
+  returns: PATTERNS_SCHEMA,
+  satisfies: PATTERNS_SCHEMA,
+} as const;
+
+/** Keys an `exports` entry may have, also the keys an entry of an export group may have. */
+const EXPORT_ENTRY_KEYS: ReadonlySet<string> = new Set(
+  Object.keys(EXPORT_ENTRY_PROPERTIES),
+);
+
 /**
  * Declares an allowlist of what a file may contain and reports everything else.
  * It covers imported modules, exported declarations, top-level declarations and side-effect calls.
@@ -1086,7 +1165,10 @@ export const fileContract = defineRule({
       );
     const checker = createChecker(
       options,
-      resolveImportGroups(context.settings),
+      {
+        exports: resolveExportGroups(context.settings, EXPORT_ENTRY_KEYS),
+        imports: resolveImportGroups(context.settings),
+      },
       report,
       (node) => context.sourceCode.getText(node),
     );
@@ -1158,54 +1240,11 @@ export const fileContract = defineRule({
           exports: {
             items: {
               additionalProperties: false,
+              anyOf: [{ required: ["kind"] }, { required: ["group"] }],
               properties: {
-                annotation: PATTERNS_SCHEMA,
-                asConst: { type: "boolean" },
-                call: PATTERNS_SCHEMA,
-                cognitiveComplexity: COGNITIVE_LIMIT_SCHEMA,
-                complexity: COMPLEXITY_LIMIT_SCHEMA,
-                definition: { type: "string" },
-                kind: DECLARATION_KIND_SCHEMA,
-                maxLinesPerFunction: LINE_LIMIT_SCHEMA,
-                maxParamProperties: { minimum: 0, type: "integer" },
-                maxReturnProperties: { minimum: 0, type: "integer" },
-                name: { type: "string" },
-                optionsParam: {
-                  additionalProperties: false,
-                  properties: {
-                    maxProperties: { minimum: 1, type: "integer" },
-                  },
-                  required: ["maxProperties"],
-                  type: "object",
-                },
-                params: {
-                  items: {
-                    additionalProperties: false,
-                    properties: {
-                      from: { type: "string" },
-                      names: { items: { type: "string" }, type: "array" },
-                    },
-                    required: ["from"],
-                    type: "object",
-                  },
-                  type: "array",
-                },
-                paramTypes: PATTERNS_SCHEMA,
-                propFunctions: PATTERNS_SCHEMA,
-                propValues: {
-                  additionalProperties: false,
-                  properties: {
-                    arrays: { type: "boolean" },
-                    slots: PATTERNS_SCHEMA,
-                    types: PATTERNS_SCHEMA,
-                  },
-                  type: "object",
-                },
-                returnFunctions: PATTERNS_SCHEMA,
-                returns: PATTERNS_SCHEMA,
-                satisfies: PATTERNS_SCHEMA,
+                ...EXPORT_ENTRY_PROPERTIES,
+                group: { type: "string" },
               },
-              required: ["kind"],
               type: "object",
             },
             type: "array",

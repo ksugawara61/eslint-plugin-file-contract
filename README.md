@@ -343,7 +343,8 @@ When an export matches several entries, an aspect that any of them leaves open i
 
 | Field                 | Description                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `kind`                | **Required.** `"function"`, `"constant"` or `"type"`.                                                                                |
+| `kind`                | `"function"`, `"constant"` or `"type"`. Required unless `group` is set.                                                              |
+| `group`               | The name of a group in `settings["file-contract"].exportGroups`. See [export groups](#export-groups).                                |
 | `name`                | A glob for the exported name. Any name when omitted.                                                                                 |
 | `definition`          | A type pattern for the right-hand side of a type alias, such as `"z.infer<typeof *>"`. Interfaces and re-exported types never match. |
 | `annotation`          | Type patterns for the variable's annotation, such as `["FC", "FC<Props>"]`. Variables without one are reported.                      |
@@ -362,6 +363,52 @@ When an export matches several entries, an aspect that any of them leaves open i
 | `maxLinesPerFunction` | The most lines the function may have. See [size limits](#size-limits).                                                               |
 | `maxParamProperties`  | The most properties one object parameter of the function may have. See [size limits](#size-limits).                                  |
 | `maxReturnProperties` | The most properties an object the function returns may have. See [size limits](#size-limits).                                        |
+
+#### Export groups
+
+Name the shapes of exports once in `settings["file-contract"].exportGroups`, and allow them in any role with `{ group }`.
+Messages list a group by its name and its entries, so a report says which shape of export the role takes.
+
+```json
+{
+  "settings": {
+    "file-contract": {
+      "exportGroups": {
+        "service": [
+          {
+            "kind": "function",
+            "name": "useService",
+            "returnFunctions": ["handle*"]
+          },
+          { "kind": "type", "name": "Params" }
+        ],
+        "mocks": [
+          {
+            "kind": "constant",
+            "name": "*Mocks",
+            "asConst": true,
+            "satisfies": ["Record<string, Handler[]>"]
+          }
+        ]
+      }
+    }
+  }
+}
+```
+
+```json
+"exports": [{ "group": "service" }, { "group": "mocks", "name": "*PropsMocks" }]
+```
+
+```text
+feature service.ts cannot export function fetchItems. Allowed exports: service (function useService, type Params), mocks (constant *PropsMocks).
+```
+
+Every other field of a group entry replaces that field of each entry in the group, such as `name` above.
+A group lists entries with a `kind`; it cannot contain another group.
+The keys of those entries are checked, but not their values.
+A group that is not defined stops the lint with an error.
+In the [temporary mode](#temporary-mode-without-installing), put the groups in a `settings` entry, as for [import groups](#import-groups).
 
 #### Patterns
 

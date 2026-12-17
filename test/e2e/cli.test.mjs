@@ -212,14 +212,14 @@ const EXPECTED_GROUPS = EXPECTED.map(([file, rule, message]) => [
 ]);
 
 for (const engine of ["eslint", "oxlint"]) {
-  test(`the temporary mode passes import groups in settings to file-contract with ${engine}`, () => {
+  test(`the temporary mode passes import and export groups in settings to file-contract with ${engine}`, () => {
     const cli = join(root, "dist/cli.js");
     const { status, stdout } = spawn(process.execPath, [
       cli,
       "--engine",
       engine,
       "--config",
-      "import-groups.config.mjs",
+      "groups.config.mjs",
       "--format",
       "json",
     ]);

@@ -1,4 +1,5 @@
 import type { ImportDescription } from "../messages.ts";
+import { isObject, resolveSettingsGroups } from "./settings-groups.ts";
 
 /** Allows the modules that match a glob. */
 export type ImportFromEntry = {
@@ -24,9 +25,6 @@ export type ImportEntry = ImportFromEntry | ImportGroupEntry;
 /** Named groups of modules, shared by every `file-contract` rule through settings. */
 export type ImportGroups = Record<string, ImportFromEntry[]>;
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const isStringArray = (value: unknown) =>
   value === undefined ||
   (Array.isArray(value) && value.every((item) => typeof item === "string"));
@@ -45,24 +43,13 @@ const isFromEntry = (value: unknown): value is ImportFromEntry =>
  * Reads `settings["file-contract"].importGroups`.
  * Throws when it is not an object of arrays of `{ from, names?, not?, typeOnly? }`.
  */
-export const resolveImportGroups = (settings: unknown): ImportGroups => {
-  const shared = isObject(settings) ? settings["file-contract"] : undefined;
-  const groups = isObject(shared) ? shared.importGroups : undefined;
-  if (groups === undefined) return {};
-  if (!isObject(groups)) {
-    throw new TypeError(
-      'settings["file-contract"].importGroups must be an object of arrays of import entries.',
-    );
-  }
-  for (const [name, entries] of Object.entries(groups)) {
-    if (!Array.isArray(entries) || !entries.every(isFromEntry)) {
-      throw new TypeError(
-        `settings["file-contract"].importGroups["${name}"] must be an array of { from, names?, not?, typeOnly? }.`,
-      );
-    }
-  }
-  return groups as ImportGroups;
-};
+export const resolveImportGroups = (settings: unknown): ImportGroups =>
+  resolveSettingsGroups(
+    settings,
+    "importGroups",
+    isFromEntry,
+    "{ from, names?, not?, typeOnly? }",
+  );
 
 const isGroupEntry = (entry: ImportEntry): entry is ImportGroupEntry =>
   "group" in entry;

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `file-contract`: Name shapes of exports in `settings["file-contract"].exportGroups` and allow them with `{ group: "service" }` in `exports`. Messages list a group by its name and its entries. Every other field of a group entry, such as `name`, replaces that field of each entry in the group.
 - `file-contract`: Name groups of modules in `settings["file-contract"].importGroups` and allow them with `{ group: "shared.ui" }` in `imports`. Messages list a group by its name and its modules. A group entry takes `names`, `not` and `typeOnly`, which apply to each module in the group.
 
 ## 0.0.12
