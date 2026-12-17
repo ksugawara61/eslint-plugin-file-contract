@@ -22,6 +22,23 @@ const contract: Json = {
 
 const options: Json[] = [contract];
 
+const asConstOptions: Json[] = [
+  {
+    declarations: ["constant"],
+    exports: [
+      {
+        asConst: true,
+        kind: "constant",
+        name: "*Routes",
+        satisfies: ["Record<string, Route>"],
+      },
+      { asConst: true, kind: "constant", name: "*Keys" },
+      { kind: "constant", name: "*Mocks" },
+    ],
+    role: "constants.ts",
+  },
+];
+
 const componentImportOptions: Json[] = [
   {
     imports: [{ from: "../**/components/*", not: ["**/*/components/*"] }],
@@ -278,6 +295,56 @@ const gqlImport =
 
 runRuleTests("file-contract", fileContract, {
   invalid: [
+    {
+      code: "export const HomeRoutes = { a: {} } satisfies Record<string, Route>;",
+      errors: [
+        {
+          message:
+            "In constants.ts, the initializer of constant HomeRoutes must end with `as const` (optionally followed by `satisfies`).",
+        },
+      ],
+      name: "with asConst, reports satisfies initializers without as const",
+      options: asConstOptions,
+    },
+    {
+      code: "export const QueryKeys = { a: 1 };",
+      errors: [
+        {
+          message:
+            "In constants.ts, the initializer of constant QueryKeys must end with `as const` (optionally followed by `satisfies`).",
+        },
+      ],
+      name: "with asConst, reports initializers without as const",
+      options: asConstOptions,
+    },
+    {
+      code: "export const QueryKeys = { a: 1 } as Record<string, number>;",
+      errors: 1,
+      name: "with asConst, does not take other type assertions as as const",
+      options: asConstOptions,
+    },
+    {
+      code: "export const HomeRoutes = { a: {} } as const;",
+      errors: [
+        {
+          message:
+            "In constants.ts, the `satisfies` type of the initializer of constant HomeRoutes must be Record<string, Route>.",
+        },
+      ],
+      name: "with asConst and satisfies, reports as const without satisfies",
+      options: asConstOptions,
+    },
+    {
+      code: "export const QueryKeys = { a: 1 };",
+      errors: [
+        {
+          message:
+            "constants.ts では定数 QueryKeys の初期値に as const を付けてください（後ろに satisfies を続けられます）。",
+        },
+      ],
+      name: "reports missing as const in Japanese",
+      options: [{ ...(asConstOptions[0] as object), locale: "ja" }],
+    },
     {
       code: [
         hookImports,
@@ -1170,6 +1237,15 @@ runRuleTests("file-contract", fileContract, {
     },
   ],
   valid: [
+    {
+      code: [
+        "export const HomeRoutes = { a: {} } as const satisfies Record<string, Route>;",
+        "export const QueryKeys = ['a', 'b'] as const;",
+        "export const HomeMocks = { a: 1 };",
+      ].join("\n"),
+      name: "with asConst, does not report as const initializers, with or without satisfies",
+      options: asConstOptions,
+    },
     {
       code: "type A = string;\ntype B = string;\ntype C = string;\n",
       name: "does not count the empty line after the final line break",
