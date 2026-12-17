@@ -26,11 +26,16 @@ export type ImportDescription =
   | ImportSourceDescription
   | ImportGroupDescription;
 
-export type ExportDescription = {
+export type ExportEntryDescription = {
   definition?: string;
   kind: DeclarationKind;
   name?: string;
 };
+
+/** An export entry, or a named group with the entries it stands for. */
+export type ExportDescription =
+  | ExportEntryDescription
+  | { group: string; members: ExportEntryDescription[] };
 
 export type ParamTypeDescription = { from: string; names?: string[] };
 
@@ -196,6 +201,11 @@ const capitalize = (text: string) =>
 const enInRole = (role: string | undefined, subject: string) =>
   role === undefined ? capitalize(subject) : `In ${role}, ${subject}`;
 
+const enExportEntry = ({ definition, kind, name }: ExportEntryDescription) => {
+  const label = name ? `${EN_KIND[kind]} ${name}` : EN_KIND[kind];
+  return definition ? `${label} (defined as ${definition} only)` : label;
+};
+
 const enImportSource = ({
   from,
   names,
@@ -211,9 +221,9 @@ const en: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
     `${role} cannot declare ${enSubject(subject)}. Allowed declarations: ${allowed}.`,
   defaultExportStatement: "export default (identifier only)",
-  describeExport: ({ definition, kind, name }) => {
-    const label = name ? `${EN_KIND[kind]} ${name}` : EN_KIND[kind];
-    return definition ? `${label} (defined as ${definition} only)` : label;
+  describeExport: (entry) => {
+    if (!("group" in entry)) return enExportEntry(entry);
+    return `${entry.group} (${entry.members.map(enExportEntry).join(", ")})`;
   },
   describeImport: (entry) => {
     if (!("group" in entry)) return enImportSource(entry);
@@ -351,6 +361,11 @@ const jaFunction = (name: string | undefined) =>
 const jaInRole = (role: string | undefined) =>
   role === undefined ? "" : `${role} では`;
 
+const jaExportEntry = ({ definition, kind, name }: ExportEntryDescription) => {
+  const label = name ? `${JA_KIND[kind]} ${name}` : JA_KIND[kind];
+  return definition ? `${label}（定義は ${definition} のみ）` : label;
+};
+
 const jaImportSource = ({
   from,
   names,
@@ -366,9 +381,9 @@ const ja: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
     `${role} では${jaSubject(subject)} を宣言できません。宣言できるのは ${allowed} です。`,
   defaultExportStatement: "export default（識別子のみ）",
-  describeExport: ({ definition, kind, name }) => {
-    const label = name ? `${JA_KIND[kind]} ${name}` : JA_KIND[kind];
-    return definition ? `${label}（定義は ${definition} のみ）` : label;
+  describeExport: (entry) => {
+    if (!("group" in entry)) return jaExportEntry(entry);
+    return `${entry.group}（${entry.members.map(jaExportEntry).join(", ")}）`;
   },
   describeImport: (entry) => {
     if (!("group" in entry)) return jaImportSource(entry);

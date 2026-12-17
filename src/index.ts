@@ -61,6 +61,11 @@ export type {
 } from "./rules/files-per-directory.ts";
 export type { SignatureEntry } from "./utils/export-signature.ts";
 export type {
+  ExportContractEntry,
+  ExportGroupEntry,
+  ExportGroups,
+} from "./utils/export-groups.ts";
+export type {
   ImportEntry,
   ImportFromEntry,
   ImportGroupEntry,
