@@ -71,5 +71,6 @@ export type {
   ImportGroupEntry,
   ImportGroups,
 } from "./utils/import-groups.ts";
+export type { RoleContract, Roles } from "./utils/roles.ts";
 export type { MaxParamPropertiesOptions } from "./rules/max-param-properties.ts";
 export type { MaxReturnPropertiesOptions } from "./rules/max-return-properties.ts";

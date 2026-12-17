@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `file-contract`: Write a contract once in `settings["file-contract"].roles` and start a rule from it with `extends: "service"`. The rule's `imports`, `exports`, `declarations` and `sideEffects` come after the shared role's, and its other options replace the shared role's. Messages name the shared role, such as `feature service.ts (extends service)`. A shared role cannot extend another role.
+
 ## 0.0.13
 
 - `file-contract`: Name shapes of exports in `settings["file-contract"].exportGroups` and allow them with `{ group: "service" }` in `exports`. Messages list a group by its name and its entries. Every other field of a group entry, such as `name`, replaces that field of each entry in the group.

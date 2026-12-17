@@ -75,6 +75,7 @@ import {
   type FunctionHookResolver,
   returnedFunctions,
 } from "../utils/returned-functions.ts";
+import { applyRole, resolveRoles } from "../utils/roles.ts";
 import {
   collectImportedTypes,
   type FunctionNode,
@@ -122,6 +123,11 @@ export type FileContractOptions = {
   declarations?: DeclarationKind[];
   defaultExport?: boolean;
   exports?: ExportContractEntry[];
+  /**
+   * The name of a shared contract in `settings["file-contract"].roles`.
+   * Its imports, exports, declarations and side effects come before this rule's own, and its other keys apply unless this rule sets them.
+   */
+  extends?: string;
   imports?: ImportEntry[];
   /** The highest cognitive complexity each function in the file may have, nested ones included. */
   cognitiveComplexity?: CognitiveLimit;
@@ -1147,9 +1153,15 @@ export const fileContract = defineRule({
   create: (context) => {
     const [rawOptions] = context.options as [FileContractOptions?];
     if (!rawOptions) return {};
+    const locale = resolveLocale(rawOptions.locale, context.settings);
+    const extended = applyRole(rawOptions, resolveRoles(context.settings));
     const options = {
-      ...rawOptions,
-      locale: resolveLocale(rawOptions.locale, context.settings),
+      ...extended,
+      locale,
+      role:
+        extended.extends === undefined
+          ? extended.role
+          : messagesFor(locale).roleExtending(extended.role, extended.extends),
     };
     const report: Report = (node, message, range) =>
       context.report(
@@ -1249,6 +1261,7 @@ export const fileContract = defineRule({
             },
             type: "array",
           },
+          extends: { type: "string" },
           imports: {
             items: {
               additionalProperties: false,
