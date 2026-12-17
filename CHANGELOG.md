@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.12
+
 - Temporary mode: An entry with only `settings` sets them for every file, such as `{ settings: { "file-contract": { locale: "ja" } } }` for the message language of every rule. Both engines pass them to the rules.
 
 ## 0.0.11
