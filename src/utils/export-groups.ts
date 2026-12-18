@@ -15,6 +15,7 @@ export type ExportGroups = Record<string, ExportEntry[]>;
 
 const DECLARATION_KINDS: readonly DeclarationKind[] = [
   "constant",
+  "errorClass",
   "function",
   "type",
 ];
