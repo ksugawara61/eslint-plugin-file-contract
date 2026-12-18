@@ -272,7 +272,7 @@ Use one config entry per role, matched to its files with `files` globs.
 | `role`                | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.                                                                       |
 | `imports`             | Modules that may be imported or re-exported. See [imports](#imports).                                                                                                                       |
 | `exports`             | Declarations that may be exported. See [exports](#exports).                                                                                                                                 |
-| `declarations`        | Kinds of non-exported top-level declarations: `"function"`, `"constant"` and `"type"`.                                                                                                      |
+| `declarations`        | Kinds of non-exported top-level declarations: `"function"`, `"constant"`, `"type"` and `"errorClass"`. See [error classes](#error-classes).                                                 |
 | `defaultExport`       | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported.                                                           |
 | `sideEffects`         | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`. A method chain on the call, such as `scenarioTest(s).given(…).step(…)`, counts as the call. |
 | `maxLines`            | The most lines a file may have. See [size limits](#size-limits).                                                                                                                            |
@@ -283,6 +283,25 @@ Use one config entry per role, matched to its files with `files` globs.
 
 An omitted option allows nothing.
 `let`, `class`, `export *` and value re-exports from another module (`export { a } from "./a"`) are always reported.
+The one exception is a class that extends an error, which `"errorClass"` allows.
+
+#### Error classes
+
+`"errorClass"` is a class declaration whose `extends` names `Error` or another class ending in `Error`, such as `class CliError extends Error {}` or `class TimeoutError extends CliError {}`.
+Allow it in `declarations`, or in `exports` with a `name`, to keep error types as classes for `instanceof`, while every other class is still reported.
+
+```json
+{
+  "declarations": ["function", "errorClass"],
+  "exports": [
+    { "kind": "function" },
+    { "kind": "errorClass", "name": "*Error" }
+  ],
+  "role": "cli helper"
+}
+```
+
+The superclass must be a plain identifier: `class A extends errors.CliError {}` is reported.
 
 #### imports
 
@@ -344,7 +363,7 @@ When an export matches several entries, an aspect that any of them leaves open i
 
 | Field                 | Description                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `kind`                | `"function"`, `"constant"` or `"type"`. Required unless `group` is set.                                                              |
+| `kind`                | `"function"`, `"constant"`, `"type"` or `"errorClass"`. Required unless `group` is set.                                              |
 | `group`               | The name of a group in `settings["file-contract"].exportGroups`. See [export groups](#export-groups).                                |
 | `name`                | A glob for the exported name. Any name when omitted.                                                                                 |
 | `definition`          | A type pattern for the right-hand side of a type alias, such as `"z.infer<typeof *>"`. Interfaces and re-exported types never match. |

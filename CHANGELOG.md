@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `file-contract`: `declarations` and an `exports` entry's `kind` take `"errorClass"`, a class that extends `Error` or another class whose name ends in `Error`, such as `class CliError extends Error {}`. Error types can stay classes for `instanceof`, while every other class is still reported.
 - `file-contract`: `propFunctions` and `propValues` check the props inside `PropsWithChildren<T>` (and `React.PropsWithChildren<T>`), with a `children` prop of type `ReactNode`. Before, a props type wrapped in it had no props checked.
 - `file-contract`: `propValues` takes `unresolved: "report"`, which reports a part of the props type that cannot be followed, such as a type from `node_modules`, instead of skipping its props.
 

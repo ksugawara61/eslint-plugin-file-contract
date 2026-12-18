@@ -159,7 +159,7 @@ type Report = (
 type TextOf = (node: Node) => string;
 
 const DECLARATION_KIND_SCHEMA = {
-  enum: ["constant", "function", "type"],
+  enum: ["constant", "errorClass", "function", "type"],
   type: "string",
 } as const;
 
@@ -176,6 +176,11 @@ const kindOfVariable = (
   declarator: ESTree.VariableDeclarator,
 ): DeclarationKind =>
   isFunctionNode(declarator.init) ? "function" : "constant";
+
+/** A class that extends `Error`, or a class whose name ends in `Error`, such as `TypeError`. */
+const isErrorClass = (node: ESTree.Class): boolean =>
+  node.superClass?.type === "Identifier" &&
+  node.superClass.name.endsWith("Error");
 
 type Declared = {
   declarator?: ESTree.VariableDeclarator;
@@ -202,6 +207,10 @@ const declaredOf = (node: Node): Declared[] | null => {
     case "FunctionDeclaration":
       return node.id
         ? [{ fn: node, kind: "function", name: node.id.name, node }]
+        : null;
+    case "ClassDeclaration":
+      return node.id && isErrorClass(node)
+        ? [{ kind: "errorClass", name: node.id.name, node }]
         : null;
     case "VariableDeclaration":
       if (node.kind !== "const") return null;

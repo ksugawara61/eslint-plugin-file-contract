@@ -2,7 +2,7 @@ export type Locale = "en" | "ja";
 
 export const LOCALES: readonly Locale[] = ["en", "ja"];
 
-export type DeclarationKind = "constant" | "function" | "type";
+export type DeclarationKind = "constant" | "errorClass" | "function" | "type";
 
 export type Subject = { kind: DeclarationKind; name: string };
 
@@ -172,6 +172,7 @@ const alternatives = (patterns: string[]) => patterns.join(" / ");
 
 const EN_KIND: Record<DeclarationKind, string> = {
   constant: "constant",
+  errorClass: "error class",
   function: "function",
   type: "type",
 };
@@ -348,6 +349,7 @@ const en: Messages = {
 
 const JA_KIND: Record<DeclarationKind, string> = {
   constant: "定数",
+  errorClass: "エラークラス",
   function: "関数",
   type: "型",
 };
