@@ -99,6 +99,8 @@ export type OptionsParamEntry = { maxProperties: number };
 
 export type PropValuesEntry = {
   arrays?: boolean;
+  /** Type patterns that props whose names match the key glob may also take, such as `{ "masked*": ["FragmentOf<typeof *>"] }`. */
+  named?: Record<string, string[]>;
   slots?: string[];
   types?: string[];
 };
@@ -431,11 +433,18 @@ const propValuesOf = (entries: ExportEntry[]) =>
     ? null
     : {
         arrays: entries.some((entry) => entry.propValues?.arrays === true),
+        named: entries.flatMap((entry) =>
+          Object.entries(entry.propValues?.named ?? {}).map(
+            ([pattern, types]) => ({ pattern, types }),
+          ),
+        ),
         slots: entries.flatMap((entry) => entry.propValues?.slots ?? []),
         types: entries.flatMap((entry) => entry.propValues?.types ?? []),
       };
 
 type PropValues = NonNullable<ReturnType<typeof propValuesOf>>;
+
+type NamedPropValues = PropValues["named"][number];
 
 type PropContract = {
   functionPatterns: string[] | null;
@@ -474,10 +483,21 @@ const createPropChecker = (options: FileContractOptions, report: Report) => {
     const isSlot =
       prop.isSlotType &&
       values.slots.some((pattern) => globToRegExp(pattern).test(prop.name));
-    if (isSlot || prop.isAllowedValue(values)) return;
+    if (isSlot) return;
+    const matches = ({ pattern }: NamedPropValues) =>
+      globToRegExp(pattern).test(prop.name);
+    const types = [
+      ...values.types,
+      ...values.named.filter(matches).flatMap((named) => named.types),
+    ];
+    if (prop.isAllowedValue({ arrays: values.arrays, types })) return;
     report(
       target.node,
-      messages.propValue(options.role, target, prop, values),
+      messages.propValue(options.role, target, prop, {
+        ...values,
+        named: values.named.filter((named) => !matches(named)),
+        types,
+      }),
       prop.range,
     );
   };
@@ -1140,6 +1160,7 @@ const EXPORT_ENTRY_PROPERTIES = {
     additionalProperties: false,
     properties: {
       arrays: { type: "boolean" },
+      named: { additionalProperties: PATTERNS_SCHEMA, type: "object" },
       slots: PATTERNS_SCHEMA,
       types: PATTERNS_SCHEMA,
     },

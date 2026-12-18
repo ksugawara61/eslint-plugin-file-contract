@@ -46,6 +46,8 @@ export type OptionsParamProblem =
 
 export type PropValuesDescription = {
   arrays: boolean;
+  /** Name globs whose props may also take more types, other than the prop being reported. */
+  named: { pattern: string; types: string[] }[];
   slots: string[];
   types: string[];
 };
@@ -279,7 +281,13 @@ const en: Messages = {
     `In ${role}, the type annotation of the ${enOrdinal(position)} parameter of ${enSubject(subject)} must be ${alternatives(patterns)}.`,
   propFunctionName: (role, owner, prop, patterns) =>
     `In ${role}, the function ${enPropOf(owner, prop)} must be named ${alternatives(patterns)}.`,
-  propValue: (role, owner, prop, { arrays, slots, types }) => {
+  propValue: (role, owner, prop, { arrays, named, slots, types }) => {
+    const namedHint = named
+      .map(
+        ({ pattern, types: namedTypes }) =>
+          ` Props named ${pattern} may also be ${alternatives(namedTypes)}.`,
+      )
+      .join("");
     const allowed = [
       "string",
       "number",
@@ -295,7 +303,7 @@ const en: Messages = {
       slots.length > 0
         ? ` Props named ${alternatives(slots)} may also be ReactNode / ReactElement / JSX.Element.`
         : "";
-    return `In ${role}, the ${enPropOf(owner, prop)} must be ${allowed}, a union of these${arraysHint}, or a function taking only these.${slotsHint}`;
+    return `In ${role}, the ${enPropOf(owner, prop)} must be ${allowed}, a union of these${arraysHint}, or a function taking only these.${slotsHint}${namedHint}`;
   },
   returnFunctionName: (role, functionName, returnedName, patterns) =>
     `In ${role}, the function ${returnedName} in the object returned by function ${functionName} must be named ${alternatives(patterns)}.`,
@@ -432,14 +440,20 @@ const ja: Messages = {
     `${role} では${jaSubject(subject)} の第 ${position} 引数の型注釈を ${alternatives(patterns)} にしてください。`,
   propFunctionName: (role, owner, prop, patterns) =>
     `${role} では${jaSubject(owner)}${jaPropOf(owner)}の関数 ${prop.name}${jaDeclaredIn(prop)} の名前を ${alternatives(patterns)} にしてください。`,
-  propValue: (role, owner, prop, { arrays, slots, types }) => {
+  propValue: (role, owner, prop, { arrays, named, slots, types }) => {
+    const namedHint = named
+      .map(
+        ({ pattern, types: namedTypes }) =>
+          `名前が ${pattern} の props は ${alternatives(namedTypes)} も受け取れます。`,
+      )
+      .join("");
     const typesHint = types.length > 0 ? `・${alternatives(types)}` : "";
     const arraysHint = arrays ? "・その配列" : " ";
     const slotsHint =
       slots.length > 0
         ? `名前が ${alternatives(slots)} の props は ReactNode / ReactElement / JSX.Element も受け取れます。`
         : "";
-    return `${role} では${jaSubject(owner)}${jaPropOf(owner)}の ${prop.name}${jaDeclaredIn(prop)} の型を string / number / boolean・リテラル・テンプレートリテラル・null / undefined${typesHint} と、それらの union${arraysHint}にしてください。関数は引数をその型にしてください。${slotsHint}`;
+    return `${role} では${jaSubject(owner)}${jaPropOf(owner)}の ${prop.name}${jaDeclaredIn(prop)} の型を string / number / boolean・リテラル・テンプレートリテラル・null / undefined${typesHint} と、それらの union${arraysHint}にしてください。関数は引数をその型にしてください。${slotsHint}${namedHint}`;
   },
   returnFunctionName: (role, functionName, returnedName, patterns) =>
     `${role} では関数 ${functionName} が返すオブジェクトの関数 ${returnedName} の名前を ${alternatives(patterns)} にしてください。`,

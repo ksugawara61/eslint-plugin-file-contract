@@ -461,7 +461,7 @@ There are two kinds of patterns:
   `*(pattern)` repeats a pattern zero or more times and `+(pattern)` one or more times, and `|` separates alternatives inside, such as `*(features/*/|widgets/*/)`.
   Unlike `**`, a repeated pattern keeps the structure of each level; see [nested directories](#nested-directories).
 - **Type patterns** match the text of a type with whitespace removed, against the whole string.
-  These are `definition`, `annotation`, `satisfies`, `call`, `returns`, `paramTypes` and `propValues.types`.
+  These are `definition`, `annotation`, `satisfies`, `call`, `returns`, `paramTypes`, `propValues.types` and the values of `propValues.named`.
   Here `*` matches an identifier, including `.`, such as `FragmentOf<typeof *>`.
 
 Types are not inferred: a declaration without an annotation never matches a type pattern.
@@ -502,11 +502,26 @@ Types from `node_modules`, such as `ComponentProps<typeof Button>`, are not foll
 `propValues` allows `string`, `number`, `boolean`, literals, template literals, `null`, `undefined` and unions of these.
 Functions are allowed when their parameters meet the same condition.
 
-| Field    | Description                                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `arrays` | When `true`, arrays of allowed types are allowed too.                                                                    |
-| `slots`  | Name globs, such as `["children", "*Element"]`, for props that may also be `ReactNode`, `ReactElement` or `JSX.Element`. |
-| `types`  | Type patterns, such as `["FragmentOf<typeof *>"]`, that count as primitives.                                             |
+| Field    | Description                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `arrays` | When `true`, arrays of allowed types are allowed too.                                                                                                                    |
+| `slots`  | Name globs, such as `["children", "*Element"]`, for props that may also be `ReactNode`, `ReactElement` or `JSX.Element`.                                                 |
+| `types`  | Type patterns, such as `["FragmentOf<typeof *>"]`, that count as primitives.                                                                                             |
+| `named`  | Name globs mapped to type patterns, such as `{ "masked*": ["FragmentOf<typeof *>"] }`. Props whose names match a key may also take those types, the same way as `types`. |
+
+`named` limits a type to props with certain names.
+With the following, `maskedBook: FragmentOf<typeof BookFragment>` and `refetchQueries: InternalRefetchQueriesInclude` are allowed, while `book: FragmentOf<typeof BookFragment>` is reported.
+When several keys match a prop, it may take the types of all of them.
+
+```js
+propValues: {
+  arrays: true,
+  named: {
+    "masked*": ["FragmentOf<typeof *>"],
+    refetchQueries: ["InternalRefetchQueriesInclude"],
+  },
+}
+```
 
 #### returnFunctions
 

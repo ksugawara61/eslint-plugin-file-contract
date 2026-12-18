@@ -242,6 +242,26 @@ const propTypesOptions: Json[] = [
   },
 ];
 
+const propNamedOptions: Json[] = [
+  {
+    declarations: ["type"],
+    exports: [
+      {
+        kind: "function",
+        propValues: {
+          arrays: true,
+          named: {
+            "masked*": ["FragmentOf<typeof *>"],
+            refetchQueries: ["InternalRefetchQueriesInclude"],
+          },
+        },
+      },
+    ],
+    imports: [{ from: "**" }],
+    role: "subfeature",
+  },
+];
+
 const propTypeMessage = (name: string) =>
   `In subfeature, the prop ${name} of function Item must be string, number, boolean, a literal, a template literal, null, undefined, FragmentOf<typeof *>, a union of these, or a function taking only these. Props named children / *Element may also be ReactNode / ReactElement / JSX.Element.`;
 
@@ -605,6 +625,47 @@ runRuleTests("file-contract", fileContract, {
       filename: propsIndexFilename,
       name: "reports types not in propValues.types and ReactNode props whose names do not match slots",
       options: propTypesOptions,
+    },
+    {
+      code: [
+        'import type { FC } from "react";',
+        "type Props = {",
+        "  book: FragmentOf<typeof BookFragment>;",
+        "  maskedQueries: InternalRefetchQueriesInclude;",
+        "};",
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      errors: [
+        {
+          line: 3,
+          message:
+            "In subfeature, the prop book of function Item must be string, number, boolean, a literal, a template literal, null, undefined, a union of these, an array of these, or a function taking only these. Props named masked* may also be FragmentOf<typeof *>. Props named refetchQueries may also be InternalRefetchQueriesInclude.",
+        },
+        {
+          line: 4,
+          message:
+            "In subfeature, the prop maskedQueries of function Item must be string, number, boolean, a literal, a template literal, null, undefined, FragmentOf<typeof *>, a union of these, an array of these, or a function taking only these. Props named refetchQueries may also be InternalRefetchQueriesInclude.",
+        },
+      ],
+      filename: propsIndexFilename,
+      name: "reports types in propValues.named on props whose names do not match the key",
+      options: propNamedOptions,
+    },
+    {
+      code: [
+        'import type { FC } from "react";',
+        "type Props = { book: FragmentOf<typeof BookFragment> };",
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      errors: [
+        {
+          message:
+            "subfeature では関数 Item の props の book の型を string / number / boolean・リテラル・テンプレートリテラル・null / undefined と、それらの union・その配列にしてください。関数は引数をその型にしてください。名前が masked* の props は FragmentOf<typeof *> も受け取れます。名前が refetchQueries の props は InternalRefetchQueriesInclude も受け取れます。",
+        },
+      ],
+      filename: propsIndexFilename,
+      name: "names the propValues.named keys in Japanese messages",
+      options: [{ ...(propNamedOptions[0] as object), locale: "ja" }],
     },
     {
       code: "export const View = () => null;",
@@ -1314,6 +1375,21 @@ runRuleTests("file-contract", fileContract, {
       filename: propsIndexFilename,
       name: "does not report props whose types match propValues.types",
       options: propTypesOptions,
+    },
+    {
+      code: [
+        'import type { FC } from "react";',
+        "type Props = {",
+        "  maskedBook: FragmentOf<typeof BookFragment>;",
+        "  maskedBooks?: FragmentOf<typeof BookFragment>[] | null;",
+        "  refetchQueries: InternalRefetchQueriesInclude;",
+        "  id: string;",
+        "};",
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      filename: propsIndexFilename,
+      name: "does not report props whose names match a propValues.named key and whose types match its patterns",
+      options: propNamedOptions,
     },
     {
       code: [
