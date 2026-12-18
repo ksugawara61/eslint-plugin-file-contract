@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.15
+
 - `file-contract`: `propValues` takes `named`, which maps name globs to type patterns, such as `{ "masked*": ["FragmentOf<typeof *>"] }`. Props whose names match a key may also take those types, so a type such as `FragmentOf` can be limited to props named `masked*`.
 
 ## 0.0.14
