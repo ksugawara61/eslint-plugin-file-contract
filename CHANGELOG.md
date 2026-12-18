@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `file-contract`: `propValues` takes `named`, which maps name globs to type patterns, such as `{ "masked*": ["FragmentOf<typeof *>"] }`. Props whose names match a key may also take those types, so a type such as `FragmentOf` can be limited to props named `masked*`.
+
 ## 0.0.14
 
 - `file-contract`: Write a contract once in `settings["file-contract"].roles` and start a rule from it with `extends: "service"`. The rule's `imports`, `exports`, `declarations` and `sideEffects` come after the shared role's, and its other options replace the shared role's. Messages name the shared role, such as `feature service.ts (extends service)`, and mark the allowed imports and exports that come from it, such as `react [service]`. A shared role cannot extend another role.
