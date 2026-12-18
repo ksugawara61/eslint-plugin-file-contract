@@ -497,17 +497,20 @@ On a `kind: "type"` entry, the properties of the type alias or interface are che
 Type literals, intersections, type aliases and `interface` inheritance are followed.
 Imported types are resolved with the nearest `tsconfig.json`.
 `Partial` / `Readonly` / `Required` are checked by their contents, and `Pick` / `Omit` narrow the keys.
-Types from `node_modules`, such as `ComponentProps<typeof Button>`, are not followed.
+`PropsWithChildren<T>` (or `React.PropsWithChildren<T>`) is checked as `T` with a `children` prop of type `ReactNode`, so list `children` in `slots` to allow it.
+Types from `node_modules`, such as `ComponentProps<typeof Button>`, are not followed, and their props are not checked.
+With `propValues: { unresolved: "report" }`, such a part of the props type is reported instead.
 
 `propValues` allows `string`, `number`, `boolean`, literals, template literals, `null`, `undefined` and unions of these.
 Functions are allowed when their parameters meet the same condition.
 
-| Field    | Description                                                                                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `arrays` | When `true`, arrays of allowed types are allowed too.                                                                                                                    |
-| `slots`  | Name globs, such as `["children", "*Element"]`, for props that may also be `ReactNode`, `ReactElement` or `JSX.Element`.                                                 |
-| `types`  | Type patterns, such as `["FragmentOf<typeof *>"]`, that count as primitives.                                                                                             |
-| `named`  | Name globs mapped to type patterns, such as `{ "masked*": ["FragmentOf<typeof *>"] }`. Props whose names match a key may also take those types, the same way as `types`. |
+| Field        | Description                                                                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `arrays`     | When `true`, arrays of allowed types are allowed too.                                                                                                                    |
+| `slots`      | Name globs, such as `["children", "*Element"]`, for props that may also be `ReactNode`, `ReactElement` or `JSX.Element`.                                                 |
+| `types`      | Type patterns, such as `["FragmentOf<typeof *>"]`, that count as primitives.                                                                                             |
+| `named`      | Name globs mapped to type patterns, such as `{ "masked*": ["FragmentOf<typeof *>"] }`. Props whose names match a key may also take those types, the same way as `types`. |
+| `unresolved` | `"report"` reports a part of the props type that cannot be followed, such as `ComponentProps<"button">`, instead of skipping its props. Defaults to `"ignore"`.          |
 
 `named` limits a type to props with certain names.
 With the following, `maskedBook: FragmentOf<typeof BookFragment>` and `refetchQueries: InternalRefetchQueriesInclude` are allowed, while `book: FragmentOf<typeof BookFragment>` is reported.

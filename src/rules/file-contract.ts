@@ -70,6 +70,7 @@ import {
   createPropMembersResolver,
   type PropertyOwner,
   type PropMember,
+  type PropMembers,
 } from "../utils/prop-members.ts";
 import {
   type FunctionHookResolver,
@@ -103,6 +104,8 @@ export type PropValuesEntry = {
   named?: Record<string, string[]>;
   slots?: string[];
   types?: string[];
+  /** `"report"` reports a props type, or a part of it, that cannot be followed, such as a type from node_modules. */
+  unresolved?: "ignore" | "report";
 };
 
 export type ExportEntry = SignatureEntry & {
@@ -440,6 +443,9 @@ const propValuesOf = (entries: ExportEntry[]) =>
         ),
         slots: entries.flatMap((entry) => entry.propValues?.slots ?? []),
         types: entries.flatMap((entry) => entry.propValues?.types ?? []),
+        unresolved: entries.every(
+          (entry) => entry.propValues?.unresolved === "report",
+        ),
       };
 
 type PropValues = NonNullable<ReturnType<typeof propValuesOf>>;
@@ -519,8 +525,17 @@ const createPropChecker = (options: FileContractOptions, report: Report) => {
     propMembersOf: PropMembersResolver,
   ) => {
     if (contract.functionPatterns === null && contract.values === null) return;
-    for (const prop of propMembersOf(propertyOwnerOf(target))) {
+    const { props, unresolved } = propMembersOf(propertyOwnerOf(target));
+    for (const prop of props) {
       checkProp(target, prop, contract);
+    }
+    if (!contract.values?.unresolved) return;
+    for (const propsType of unresolved) {
+      report(
+        target.node,
+        messages.propsTypeUnresolved(options.role, target, propsType),
+        propsType.range,
+      );
     }
   };
 };
@@ -924,7 +939,7 @@ const createChecker = (
 
 type Checker = ReturnType<typeof createChecker>;
 
-type PropMembersResolver = (owner: PropertyOwner) => PropMember[];
+type PropMembersResolver = (owner: PropertyOwner) => PropMembers;
 
 type FileScope = {
   /** Cognitive complexity of a function, and the exported functions an entry limits. */
@@ -1163,6 +1178,7 @@ const EXPORT_ENTRY_PROPERTIES = {
       named: { additionalProperties: PATTERNS_SCHEMA, type: "object" },
       slots: PATTERNS_SCHEMA,
       types: PATTERNS_SCHEMA,
+      unresolved: { enum: ["ignore", "report"], type: "string" },
     },
     type: "object",
   },
