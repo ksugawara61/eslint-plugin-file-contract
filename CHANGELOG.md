@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `file-contract`: `propFunctions` and `propValues` check the props inside `PropsWithChildren<T>` (and `React.PropsWithChildren<T>`), with a `children` prop of type `ReactNode`. Before, a props type wrapped in it had no props checked.
+- `file-contract`: `propValues` takes `unresolved: "report"`, which reports a part of the props type that cannot be followed, such as a type from `node_modules`, instead of skipping its props.
+
 ## 0.0.15
 
 - `file-contract`: `propValues` takes `named`, which maps name globs to type patterns, such as `{ "masked*": ["FragmentOf<typeof *>"] }`. Props whose names match a key may also take those types, so a type such as `FragmentOf` can be limited to props named `masked*`.

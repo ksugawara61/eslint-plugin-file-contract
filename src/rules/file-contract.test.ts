@@ -149,6 +149,8 @@ const hookFixtures: Record<string, string> = {
   "src/features/menu/post.ts": `export type Post = { title: string };\nexport type Size = \`${numberPlaceholder}px\`;`,
   "src/features/menu/props.ts":
     'export type { BaseProps as Props } from "./service";',
+  "src/features/menu/button-props.ts":
+    'import type { ComponentProps } from "react";\nexport type ButtonProps = ComponentProps<"button"> & { title: string };',
   "src/features/menu/service.ts":
     "type Callback = () => void;\nexport type BaseProps = { close: Callback; onOpen: () => void; title: string };",
   "src/shared/cycle-a.ts": 'export { useCycle } from "./cycle-b";',
@@ -261,6 +263,29 @@ const propNamedOptions: Json[] = [
     role: "subfeature",
   },
 ];
+
+const unresolvedOptions = (locale?: string): Json[] => [
+  {
+    declarations: ["type"],
+    exports: [
+      {
+        kind: "function",
+        propFunctions: ["on*"],
+        propValues: { unresolved: "report" },
+      },
+      { kind: "type", propValues: { unresolved: "report" } },
+    ],
+    imports: [{ from: "**" }],
+    ...(locale ? { locale } : {}),
+    role: "ui",
+  },
+];
+
+const unresolvedMessage = (type: string, where = "") =>
+  `In ui, the props of function Item cannot be checked, because ${type}${where} cannot be followed. Write them in a type alias or an interface in this project.`;
+
+const uiValueMessage = (name: string) =>
+  `In ui, the prop ${name} of function Item must be string, number, boolean, a literal, a template literal, null, undefined, a union of these, or a function taking only these.`;
 
 const propTypeMessage = (name: string) =>
   `In subfeature, the prop ${name} of function Item must be string, number, boolean, a literal, a template literal, null, undefined, FragmentOf<typeof *>, a union of these, or a function taking only these. Props named children / *Element may also be ReactNode / ReactElement / JSX.Element.`;
@@ -595,6 +620,132 @@ runRuleTests("file-contract", fileContract, {
       filename: propsIndexFilename,
       name: "propValues also follows imported type aliases",
       options: propValuesOptions,
+    },
+    {
+      code: [
+        'import type { FC, PropsWithChildren } from "react";',
+        "type Row = { id: string };",
+        "type Props = PropsWithChildren<{",
+        "  rows: Row[];",
+        "  onSelect: (row: Row) => void;",
+        "  title: string;",
+        "}>;",
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      errors: ["rows", "onSelect"].map((name, index) => ({
+        line: index + 4,
+        message: propValueMessage(name),
+      })),
+      filename: propsIndexFilename,
+      name: "checks the props inside PropsWithChildren",
+      options: propValuesOptions,
+    },
+    {
+      code: [
+        'import type * as React from "react";',
+        "export const Item = ({ style }: React.PropsWithChildren<{ style: object }>) => null;",
+      ].join("\n"),
+      errors: [{ line: 2, message: propValueMessage("style") }],
+      filename: propsIndexFilename,
+      name: "checks the props inside React.PropsWithChildren",
+      options: propValuesOptions,
+    },
+    {
+      code: [
+        'import type { FC, PropsWithChildren } from "react";',
+        "export const Item: FC<PropsWithChildren<{ renderRow: () => string }>> = () => null;",
+      ].join("\n"),
+      errors: [
+        { line: 2, message: uiValueMessage("children") },
+        {
+          line: 2,
+          message:
+            "In ui, the function prop renderRow of function Item must be named on*.",
+        },
+      ],
+      filename: propsIndexFilename,
+      name: "reports the children of PropsWithChildren when it is not a slot",
+      options: unresolvedOptions(),
+    },
+    {
+      code: [
+        'import type { ComponentProps, FC } from "react";',
+        'type Props = ComponentProps<"button"> & { title: string };',
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      errors: [
+        { line: 2, message: unresolvedMessage('ComponentProps<"button">') },
+      ],
+      filename: propsIndexFilename,
+      name: "with unresolved: report, reports a part of the props type that cannot be followed",
+      options: unresolvedOptions(),
+    },
+    {
+      code: [
+        'import type { FC } from "react";',
+        'import type { ButtonProps } from "./button-props";',
+        "export const Item: FC<ButtonProps> = () => null;",
+      ].join("\n"),
+      errors: [
+        {
+          line: 3,
+          message: unresolvedMessage(
+            'ComponentProps<"button">',
+            " (in button-props.ts)",
+          ),
+        },
+      ],
+      filename: propsIndexFilename,
+      name: "with unresolved: report, names the file of an imported props type that cannot be followed",
+      options: unresolvedOptions(),
+    },
+    {
+      code: [
+        'import type * as React from "react";',
+        "interface Props extends React.HTMLAttributes<HTMLDivElement> { title: string }",
+        "export const Item = (props: Props) => null;",
+      ].join("\n"),
+      errors: [
+        {
+          line: 2,
+          message: unresolvedMessage("React.HTMLAttributes<HTMLDivElement>"),
+        },
+      ],
+      filename: propsIndexFilename,
+      name: "with unresolved: report, reports an interface extending a type that cannot be followed",
+      options: unresolvedOptions(),
+    },
+    {
+      code: [
+        'import type { ComponentProps } from "react";',
+        'export type Params = ComponentProps<"input">;',
+      ].join("\n"),
+      errors: [
+        {
+          line: 2,
+          message:
+            'In ui, the properties of type Params cannot be checked, because ComponentProps<"input"> cannot be followed. Write them in a type alias or an interface in this project.',
+        },
+      ],
+      filename: propsIndexFilename,
+      name: "with unresolved: report, reports a type entry that cannot be followed",
+      options: unresolvedOptions(),
+    },
+    {
+      code: [
+        'import type { FC, ReactNode } from "react";',
+        "export const Item: FC<Record<string, ReactNode>> = () => null;",
+      ].join("\n"),
+      errors: [
+        {
+          line: 2,
+          message:
+            "ui では Record<string, ReactNode> を辿れないため、関数 Item の props を検査できません。このプロジェクトの型エイリアスか interface に書いてください。",
+        },
+      ],
+      filename: propsIndexFilename,
+      name: "reports a props type that cannot be followed in Japanese",
+      options: unresolvedOptions("ja"),
     },
     {
       code: "export type Params = { tags: string[] };",
@@ -1298,6 +1449,35 @@ runRuleTests("file-contract", fileContract, {
     },
   ],
   valid: [
+    {
+      code: [
+        'import type { FC, PropsWithChildren } from "react";',
+        "type Props = PropsWithChildren<{ title: string; onPress: () => void }>;",
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      filename: propsIndexFilename,
+      name: "allows the children of PropsWithChildren when it is a slot",
+      options: propValuesOptions,
+    },
+    {
+      code: [
+        'import type { FC, PropsWithChildren } from "react";',
+        "type Props = PropsWithChildren<{ title: string; children: string }>;",
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      filename: propsIndexFilename,
+      name: "checks children declared inside PropsWithChildren as declared",
+      options: unresolvedOptions(),
+    },
+    {
+      code: [
+        'import type { ComponentProps, FC } from "react";',
+        'export const Item: FC<ComponentProps<"button">> = () => null;',
+      ].join("\n"),
+      filename: propsIndexFilename,
+      name: "does not report a props type that cannot be followed without unresolved: report",
+      options: propValuesOptions,
+    },
     {
       code: [
         "export const HomeRoutes = { a: {} } as const satisfies Record<string, Route>;",

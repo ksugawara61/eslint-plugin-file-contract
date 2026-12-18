@@ -54,6 +54,8 @@ export type PropValuesDescription = {
 
 export type PropDescription = { declaredIn?: string; name: string };
 
+export type PropsTypeDescription = { declaredIn?: string; text: string };
+
 export type Messages = {
   declarationNotAllowed: (
     role: string,
@@ -111,6 +113,11 @@ export type Messages = {
     owner: Subject,
     prop: PropDescription,
     values: PropValuesDescription,
+  ) => string;
+  propsTypeUnresolved: (
+    role: string,
+    owner: Subject,
+    propsType: PropsTypeDescription,
   ) => string;
   returnFunctionName: (
     role: string,
@@ -305,6 +312,14 @@ const en: Messages = {
         : "";
     return `In ${role}, the ${enPropOf(owner, prop)} must be ${allowed}, a union of these${arraysHint}, or a function taking only these.${slotsHint}${namedHint}`;
   },
+  propsTypeUnresolved: (role, owner, { declaredIn, text }) => {
+    const where = declaredIn === undefined ? "" : ` (in ${declaredIn})`;
+    const subject =
+      owner.kind === "type"
+        ? `the properties of type ${owner.name}`
+        : `the props of ${enSubject(owner)}`;
+    return `In ${role}, ${subject} cannot be checked, because ${text}${where} cannot be followed. Write them in a type alias or an interface in this project.`;
+  },
   returnFunctionName: (role, functionName, returnedName, patterns) =>
     `In ${role}, the function ${returnedName} in the object returned by function ${functionName} must be named ${alternatives(patterns)}.`,
   notAsConst: (role, subject) =>
@@ -454,6 +469,14 @@ const ja: Messages = {
         ? `名前が ${alternatives(slots)} の props は ReactNode / ReactElement / JSX.Element も受け取れます。`
         : "";
     return `${role} では${jaSubject(owner)}${jaPropOf(owner)}の ${prop.name}${jaDeclaredIn(prop)} の型を string / number / boolean・リテラル・テンプレートリテラル・null / undefined${typesHint} と、それらの union${arraysHint}にしてください。関数は引数をその型にしてください。${slotsHint}${namedHint}`;
+  },
+  propsTypeUnresolved: (role, owner, { declaredIn, text }) => {
+    const where = declaredIn === undefined ? "" : `（${declaredIn} 内）`;
+    const subject =
+      owner.kind === "type"
+        ? `型 ${owner.name} のプロパティ`
+        : `${jaSubject(owner)} の props `;
+    return `${role} では ${text}${where} を辿れないため、${subject}を検査できません。このプロジェクトの型エイリアスか interface に書いてください。`;
   },
   returnFunctionName: (role, functionName, returnedName, patterns) =>
     `${role} では関数 ${functionName} が返すオブジェクトの関数 ${returnedName} の名前を ${alternatives(patterns)} にしてください。`,
