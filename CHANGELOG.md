@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `file-contract`: `propValues` takes `typesFrom`, which allows types imported from certain modules, in the same `{ from, names }` form as `params`, such as `[{ from: "../../models/*/types", names: ["*Row"] }]`. Unlike `types`, a handwritten type with the same name is still reported. Types derived from them, such as `Pick<BookRow, "id">` and `BookRow["title"]`, are allowed too.
+
 ## 0.0.16
 
 - `file-contract`: `declarations` and an `exports` entry's `kind` take `"errorClass"`, a class that extends `Error` or another class whose name ends in `Error`, such as `class CliError extends Error {}`. Error types can stay classes for `instanceof`, while every other class is still reported.

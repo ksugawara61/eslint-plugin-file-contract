@@ -529,6 +529,7 @@ Functions are allowed when their parameters meet the same condition.
 | `slots`      | Name globs, such as `["children", "*Element"]`, for props that may also be `ReactNode`, `ReactElement` or `JSX.Element`.                                                 |
 | `types`      | Type patterns, such as `["FragmentOf<typeof *>"]`, that count as primitives.                                                                                             |
 | `named`      | Name globs mapped to type patterns, such as `{ "masked*": ["FragmentOf<typeof *>"] }`. Props whose names match a key may also take those types, the same way as `types`. |
+| `typesFrom`  | Imports, such as `[{ from: "../../models/*/types", names: ["*Row"] }]`, whose types count as primitives. See below.                                                      |
 | `unresolved` | `"report"` reports a part of the props type that cannot be followed, such as `ComponentProps<"button">`, instead of skipping its props. Defaults to `"ignore"`.          |
 
 `named` limits a type to props with certain names.
@@ -544,6 +545,22 @@ propValues: {
   },
 }
 ```
+
+`typesFrom` allows the types that the file imports from certain modules, in the same `{ from, names }` form as [params](#params).
+`names` is compared with the name in the module, not with a name given by `as`, and leaving it out allows every type from the module.
+With the following, `books: BookRow[]` is allowed when `BookRow` is imported from `../../models/book/types`, while a handwritten `type BookRow = { … }` is reported.
+
+```js
+propValues: {
+  arrays: true,
+  typesFrom: [{ from: "../../models/*/types", names: ["*Row"] }],
+}
+```
+
+As with `params`, indexed access, intersections and built-in type functions such as `Pick` are checked by their contents, so `BookRow["title"]` and `Pick<BookRow, "id">` are allowed too.
+Only imports written in the checked file count, so `from` is always relative to that file.
+Props declared in another file, such as an imported `Props`, do not match `typesFrom`.
+`typesFrom`, `types` and `named` can be used together, and a type matching any of them is allowed.
 
 #### returnFunctions
 
