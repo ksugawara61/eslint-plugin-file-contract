@@ -149,6 +149,8 @@ const hookFixtures: Record<string, string> = {
   "src/features/menu/post.ts": `export type Post = { title: string };\nexport type Size = \`${numberPlaceholder}px\`;`,
   "src/features/menu/props.ts":
     'export type { BaseProps as Props } from "./service";',
+  "src/features/menu/book-props.ts":
+    'import type { BookRow } from "../../models/book/types";\nexport type BookProps = { book: BookRow };',
   "src/features/menu/button-props.ts":
     'import type { ComponentProps } from "react";\nexport type ButtonProps = ComponentProps<"button"> & { title: string };',
   "src/features/menu/service.ts":
@@ -263,6 +265,30 @@ const propNamedOptions: Json[] = [
     role: "subfeature",
   },
 ];
+
+const propTypesFromOptions = (locale?: string): Json[] => [
+  {
+    declarations: ["type"],
+    exports: [
+      {
+        kind: "function",
+        propValues: {
+          arrays: true,
+          typesFrom: [
+            { from: "../../models/*/types", names: ["*Row"] },
+            { from: "@/models/shared" },
+          ],
+        },
+      },
+    ],
+    imports: [{ from: "**" }],
+    ...(locale ? { locale } : {}),
+    role: "feature view",
+  },
+];
+
+const propTypesFromMessage = (name: string, declaredIn = "") =>
+  `In feature view, the prop ${name}${declaredIn} of function Item must be string, number, boolean, a literal, a template literal, null, undefined, a type derived from *Row from ../../models/*/types / @/models/shared imported in this file, a union of these, an array of these, or a function taking only these.`;
 
 const unresolvedOptions = (locale?: string): Json[] => [
   {
@@ -817,6 +843,51 @@ runRuleTests("file-contract", fileContract, {
       filename: propsIndexFilename,
       name: "names the propValues.named keys in Japanese messages",
       options: [{ ...(propNamedOptions[0] as object), locale: "ja" }],
+    },
+    {
+      code: [
+        'import type { FC } from "react";',
+        'import type { BookList, BookRow } from "../../models/book/types";',
+        'import type { BookRow as Other } from "../../shared/types";',
+        'import type { BookProps } from "./book-props";',
+        "type AuthorRow = { id: string };",
+        "type Props = BookProps & {",
+        "  list: BookList;",
+        "  other: Other;",
+        "  author: AuthorRow;",
+        "  draft: BookRow & { note: string };",
+        "};",
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      errors: [
+        { line: 7, message: propTypesFromMessage("list") },
+        { line: 8, message: propTypesFromMessage("other") },
+        { line: 9, message: propTypesFromMessage("author") },
+        { line: 10, message: propTypesFromMessage("draft") },
+        {
+          line: 12,
+          message: propTypesFromMessage("book", " (declared in book-props.ts)"),
+        },
+      ],
+      filename: propsIndexFilename,
+      name: "reports types that propValues.typesFrom does not allow, handwritten types, and types imported in other files",
+      options: propTypesFromOptions(),
+    },
+    {
+      code: [
+        'import type { FC } from "react";',
+        "type Props = { book: { id: string } };",
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      errors: [
+        {
+          message:
+            "feature view では関数 Item の props の book の型を string / number / boolean・リテラル・テンプレートリテラル・null / undefined・このファイルで import した ../../models/*/types の *Row / @/models/shared から作った型 と、それらの union・その配列にしてください。関数は引数をその型にしてください。",
+        },
+      ],
+      filename: propsIndexFilename,
+      name: "names the propValues.typesFrom imports in Japanese messages",
+      options: propTypesFromOptions("ja"),
     },
     {
       code: "export const View = () => null;",
@@ -1570,6 +1641,28 @@ runRuleTests("file-contract", fileContract, {
       filename: propsIndexFilename,
       name: "does not report props whose names match a propValues.named key and whose types match its patterns",
       options: propNamedOptions,
+    },
+    {
+      code: [
+        'import type { FC } from "react";',
+        'import type { BookRow, AuthorRow as Writer } from "../../models/book/types";',
+        'import type { Tag } from "@/models/shared";',
+        "type Row = BookRow;",
+        "type Props = {",
+        "  books: BookRow[];",
+        "  rows: readonly Row[];",
+        "  writer?: Writer | null;",
+        "  tag: Tag;",
+        '  title: BookRow["title"];',
+        '  summary: Pick<BookRow, "id" | "title">;',
+        "  draft: Partial<BookRow> & Tag;",
+        "  onSelect: (book: BookRow) => void;",
+        "};",
+        "export const Item: FC<Props> = () => null;",
+      ].join("\n"),
+      filename: propsIndexFilename,
+      name: "does not report props whose types are derived from imports matching propValues.typesFrom",
+      options: propTypesFromOptions(),
     },
     {
       code: [

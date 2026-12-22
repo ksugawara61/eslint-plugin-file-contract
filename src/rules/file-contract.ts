@@ -104,6 +104,8 @@ export type PropValuesEntry = {
   named?: Record<string, string[]>;
   slots?: string[];
   types?: string[];
+  /** Imports, like `params`, whose types (and types derived from them) count as primitives. */
+  typesFrom?: ParamTypeEntry[];
   /** `"report"` reports a props type, or a part of it, that cannot be followed, such as a type from node_modules. */
   unresolved?: "ignore" | "report";
 };
@@ -165,6 +167,19 @@ const DECLARATION_KIND_SCHEMA = {
 
 const PATTERNS_SCHEMA = {
   items: { type: "string" },
+  type: "array",
+} as const;
+
+const PARAM_TYPES_SCHEMA = {
+  items: {
+    additionalProperties: false,
+    properties: {
+      from: { type: "string" },
+      names: PATTERNS_SCHEMA,
+    },
+    required: ["from"],
+    type: "object",
+  },
   type: "array",
 } as const;
 
@@ -452,6 +467,9 @@ const propValuesOf = (entries: ExportEntry[]) =>
         ),
         slots: entries.flatMap((entry) => entry.propValues?.slots ?? []),
         types: entries.flatMap((entry) => entry.propValues?.types ?? []),
+        typesFrom: entries.flatMap(
+          (entry) => entry.propValues?.typesFrom ?? [],
+        ),
         unresolved: entries.every(
           (entry) => entry.propValues?.unresolved === "report",
         ),
@@ -505,7 +523,11 @@ const createPropChecker = (options: FileContractOptions, report: Report) => {
       ...values.types,
       ...values.named.filter(matches).flatMap((named) => named.types),
     ];
-    if (prop.isAllowedValue({ arrays: values.arrays, types })) return;
+    const importedTypes =
+      values.typesFrom.length > 0 ? paramTypeMatcher(values.typesFrom) : null;
+    if (prop.isAllowedValue({ arrays: values.arrays, importedTypes, types })) {
+      return;
+    }
     report(
       target.node,
       messages.propValue(options.role, target, prop, {
@@ -1166,18 +1188,7 @@ const EXPORT_ENTRY_PROPERTIES = {
     required: ["maxProperties"],
     type: "object",
   },
-  params: {
-    items: {
-      additionalProperties: false,
-      properties: {
-        from: { type: "string" },
-        names: { items: { type: "string" }, type: "array" },
-      },
-      required: ["from"],
-      type: "object",
-    },
-    type: "array",
-  },
+  params: PARAM_TYPES_SCHEMA,
   paramTypes: PATTERNS_SCHEMA,
   propFunctions: PATTERNS_SCHEMA,
   propValues: {
@@ -1187,6 +1198,7 @@ const EXPORT_ENTRY_PROPERTIES = {
       named: { additionalProperties: PATTERNS_SCHEMA, type: "object" },
       slots: PATTERNS_SCHEMA,
       types: PATTERNS_SCHEMA,
+      typesFrom: PARAM_TYPES_SCHEMA,
       unresolved: { enum: ["ignore", "report"], type: "string" },
     },
     type: "object",

@@ -50,6 +50,7 @@ export type PropValuesDescription = {
   named: { pattern: string; types: string[] }[];
   slots: string[];
   types: string[];
+  typesFrom: ParamTypeDescription[];
 };
 
 export type PropDescription = { declaredIn?: string; name: string };
@@ -289,7 +290,12 @@ const en: Messages = {
     `In ${role}, the type annotation of the ${enOrdinal(position)} parameter of ${enSubject(subject)} must be ${alternatives(patterns)}.`,
   propFunctionName: (role, owner, prop, patterns) =>
     `In ${role}, the function ${enPropOf(owner, prop)} must be named ${alternatives(patterns)}.`,
-  propValue: (role, owner, prop, { arrays, named, slots, types }) => {
+  propValue: (
+    role,
+    owner,
+    prop,
+    { arrays, named, slots, types, typesFrom },
+  ) => {
     const namedHint = named
       .map(
         ({ pattern, types: namedTypes }) =>
@@ -305,6 +311,11 @@ const en: Messages = {
       "null",
       "undefined",
       ...types,
+      ...(typesFrom.length > 0
+        ? [
+            `a type derived from ${alternatives(typesFrom.map(en.describeParamType))} imported in this file`,
+          ]
+        : []),
     ].join(", ");
     const arraysHint = arrays ? ", an array of these" : "";
     const slotsHint =
@@ -457,7 +468,12 @@ const ja: Messages = {
     `${role} では${jaSubject(subject)} の第 ${position} 引数の型注釈を ${alternatives(patterns)} にしてください。`,
   propFunctionName: (role, owner, prop, patterns) =>
     `${role} では${jaSubject(owner)}${jaPropOf(owner)}の関数 ${prop.name}${jaDeclaredIn(prop)} の名前を ${alternatives(patterns)} にしてください。`,
-  propValue: (role, owner, prop, { arrays, named, slots, types }) => {
+  propValue: (
+    role,
+    owner,
+    prop,
+    { arrays, named, slots, types, typesFrom },
+  ) => {
     const namedHint = named
       .map(
         ({ pattern, types: namedTypes }) =>
@@ -465,12 +481,16 @@ const ja: Messages = {
       )
       .join("");
     const typesHint = types.length > 0 ? `・${alternatives(types)}` : "";
+    const typesFromHint =
+      typesFrom.length > 0
+        ? `・このファイルで import した ${alternatives(typesFrom.map(ja.describeParamType))} から作った型`
+        : "";
     const arraysHint = arrays ? "・その配列" : " ";
     const slotsHint =
       slots.length > 0
         ? `名前が ${alternatives(slots)} の props は ReactNode / ReactElement / JSX.Element も受け取れます。`
         : "";
-    return `${role} では${jaSubject(owner)}${jaPropOf(owner)}の ${prop.name}${jaDeclaredIn(prop)} の型を string / number / boolean・リテラル・テンプレートリテラル・null / undefined${typesHint} と、それらの union${arraysHint}にしてください。関数は引数をその型にしてください。${slotsHint}${namedHint}`;
+    return `${role} では${jaSubject(owner)}${jaPropOf(owner)}の ${prop.name}${jaDeclaredIn(prop)} の型を string / number / boolean・リテラル・テンプレートリテラル・null / undefined${typesHint}${typesFromHint} と、それらの union${arraysHint}にしてください。関数は引数をその型にしてください。${slotsHint}${namedHint}`;
   },
   propsTypeUnresolved: (role, owner, { declaredIn, text }) => {
     const where = declaredIn === undefined ? "" : `（${declaredIn} 内）`;
