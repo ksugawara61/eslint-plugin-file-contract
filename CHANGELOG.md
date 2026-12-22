@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.17
+
 - `file-contract`: `propValues` takes `typesFrom`, which allows types imported from certain modules, in the same `{ from, names }` form as `params`, such as `[{ from: "../../models/*/types", names: ["*Row"] }]`. Unlike `types`, a handwritten type with the same name is still reported. Types derived from them, such as `Pick<BookRow, "id">` and `BookRow["title"]`, are allowed too.
 
 ## 0.0.16
