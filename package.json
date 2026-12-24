@@ -44,7 +44,7 @@
     "lint": "oxlint --disable-nested-config",
     "prepack": "pnpm build",
     "test": "vitest run",
-    "test:e2e": "pnpm build && node --test test/e2e/*.test.mjs",
+    "test:e2e": "pnpm build && node --test test/e2e/scenarios/*/e2e.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

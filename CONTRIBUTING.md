@@ -20,6 +20,16 @@ Rule tests live next to the rules in `src/rules/*.test.ts` and use `runRuleTests
 It runs each case with both testers, so a rule cannot drift between oxlint and ESLint.
 Assert `line` only for locations: the two testers count `column` differently.
 
+End-to-end tests lint the project in `test/e2e/fixture` with the built plugin.
+Each scenario is a directory `test/e2e/scenarios/<scenario>/`:
+
+- `given.mjs` exports `given()`, the precondition: the fixture and the config it is linted with.
+- `steps/` holds the scenario's steps, one function per file: running a CLI, then checking what it reported and its exit code.
+- `e2e.test.mjs` calls `given()` and then the steps in order, one `test` per engine or option.
+
+Steps stay with their scenario even when two scenarios have a similar one.
+What several scenarios share and is not a step (spawning a CLI, reading its JSON output, the fixture's default violations) lives in `test/e2e/support/`.
+
 User-facing messages live in `src/messages.ts`.
 Add every new message in English and Japanese.
 

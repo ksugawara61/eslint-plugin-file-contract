@@ -67,4 +67,4 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Run the built plugin through oxlint and ESLint
-        run: node --test test/e2e/*.test.mjs
+        run: node --test test/e2e/scenarios/*/e2e.test.mjs
