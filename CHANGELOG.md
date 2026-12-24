@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Globs take character classes. `[a-z]` matches one character of a class and `[!a-z]` (or `[^a-z]`) one character outside it, such as `on[A-Z]*` for `onPress` but not `once`, or `[a-z]*` for names that start in lowercase. A class never matches `/`, and a negated class at the start of a path segment does not match `.`. Because `[` now starts a class, write a literal bracket with `\`, such as `app/\[id\].tsx`; a `[` without a closing `]` is still literal.
+
 ## 0.0.17
 
 - `file-contract`: `propValues` takes `typesFrom`, which allows types imported from certain modules, in the same `{ from, names }` form as `params`, such as `[{ from: "../../models/*/types", names: ["*Row"] }]`. Unlike `types`, a handwritten type with the same name is still reported. Types derived from them, such as `Pick<BookRow, "id">` and `BookRow["title"]`, are allowed too.

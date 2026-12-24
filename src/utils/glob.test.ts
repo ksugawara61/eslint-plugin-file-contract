@@ -52,3 +52,55 @@ describe("globToRegExp", () => {
     expect(matches("app/(tabs)/*.tsx", "app/tabs/home.tsx")).toBe(false);
   });
 });
+
+describe("globToRegExp character classes", () => {
+  it("matches one character of a range with [a-z]", () => {
+    expect(matches("on[A-Z]*", "onPress")).toBe(true);
+    expect(matches("on[A-Z]*", "once")).toBe(false);
+    expect(matches("on[A-Z]*", "on")).toBe(false);
+    expect(matches("[a-z]*", "useItem")).toBe(true);
+    expect(matches("[a-z]*", "Item")).toBe(false);
+  });
+
+  it("takes several characters and ranges in one class", () => {
+    expect(matches("v[0-9a-f_]", "v7")).toBe(true);
+    expect(matches("v[0-9a-f_]", "v_")).toBe(true);
+    expect(matches("v[0-9a-f_]", "vg")).toBe(false);
+    expect(matches("a[-x]", "a-")).toBe(true);
+  });
+
+  it("negates a class with ! or ^", () => {
+    expect(matches("[!A-Z]*", "item")).toBe(true);
+    expect(matches("[!A-Z]*", "Item")).toBe(false);
+    expect(matches("[^A-Z]*", "Item")).toBe(false);
+  });
+
+  it("does not match / with a class", () => {
+    expect(matches("a[!x]b", "a/b")).toBe(false);
+    expect(matches("a[/]b", "a[/]b")).toBe(true);
+  });
+
+  it("does not match a leading . with a negated class", () => {
+    expect(matches("src/[!_]*.ts", "src/.env.ts")).toBe(false);
+    expect(matches("src/[!_]*.ts", "src/_private.ts")).toBe(false);
+    expect(matches("src/[!_]*.ts", "src/index.ts")).toBe(true);
+  });
+
+  it("works inside a repeated pattern", () => {
+    const glob = "*/*(features/[a-z]*/)index.tsx";
+    expect(matches(glob, "home/features/list/index.tsx")).toBe(true);
+    expect(matches(glob, "home/features/List/index.tsx")).toBe(false);
+  });
+
+  it("treats a [ without a closing ] as a literal", () => {
+    expect(matches("a[b", "a[b")).toBe(true);
+    expect(matches("[]", "[]")).toBe(true);
+  });
+
+  it("makes the next character literal with \\", () => {
+    expect(matches(String.raw`app/\[id\].tsx`, "app/[id].tsx")).toBe(true);
+    expect(matches(String.raw`app/\[id\].tsx`, "app/i.tsx")).toBe(false);
+    expect(matches(String.raw`\*.ts`, "*.ts")).toBe(true);
+    expect(matches(String.raw`\*.ts`, "a.ts")).toBe(false);
+  });
+});
