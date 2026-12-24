@@ -1,15 +1,15 @@
 import { test } from "node:test";
 
-import { expectExitCode } from "../../steps/expect-exit-code.mjs";
-import { expectViolations } from "../../steps/expect-violations.mjs";
-import { runTemporaryMode } from "../../steps/run-temporary-mode.mjs";
 import { given } from "./given.mjs";
+import { expectJapaneseMessages } from "./steps/expect-japanese-messages.mjs";
+import { runCli } from "./steps/run-cli.mjs";
 
-for (const engine of ["eslint", "oxlint"]) {
-  test(`the temporary mode passes a settings entry to every rule with ${engine}`, () => {
-    const project = given();
-    const run = runTemporaryMode(project, { engine });
-    expectViolations(run, project);
-    expectExitCode(run, 1);
-  });
-}
+test("the temporary mode passes a settings entry to every rule with ESLint", () => {
+  const run = runCli(given());
+  expectJapaneseMessages(run, "eslint");
+});
+
+test("the temporary mode passes a settings entry to every rule with oxlint", () => {
+  const run = runCli(given(), "oxlint");
+  expectJapaneseMessages(run, "oxlint");
+});

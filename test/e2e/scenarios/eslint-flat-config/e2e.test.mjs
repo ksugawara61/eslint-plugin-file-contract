@@ -1,13 +1,10 @@
 import { test } from "node:test";
 
-import { expectExitCode } from "../../steps/expect-exit-code.mjs";
-import { expectViolations } from "../../steps/expect-violations.mjs";
-import { runEslint } from "../../steps/run-eslint.mjs";
 import { given } from "./given.mjs";
+import { expectFixtureViolations } from "./steps/expect-fixture-violations.mjs";
+import { lintWithEslint } from "./steps/lint-with-eslint.mjs";
 
 test("ESLint loads the built plugin through flat config", () => {
-  const project = given();
-  const run = runEslint(project);
-  expectViolations(run, project);
-  expectExitCode(run, 1);
+  const run = lintWithEslint(given());
+  expectFixtureViolations(run);
 });

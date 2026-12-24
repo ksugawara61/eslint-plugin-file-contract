@@ -14,11 +14,15 @@ const eslintReports = (stdout, cwd) =>
     ]),
   );
 
-/** [file, rule, message] for every report in a run's JSON output. */
-export const reportsOf = (run) =>
-  run.engine === "oxlint"
+/** [file, rule, message] for every report in a run's JSON output, sorted. */
+export const reportsOf = (run, engine) =>
+  (engine === "oxlint"
     ? oxlintReports(run.stdout)
-    : eslintReports(run.stdout, run.cwd);
+    : eslintReports(run.stdout, run.cwd)
+  ).toSorted((a, b) => a.join("\n").localeCompare(b.join("\n")));
 
-export const sorted = (reports) =>
-  reports.toSorted((a, b) => a.join("\n").localeCompare(b.join("\n")));
+/** The distinct "file rule" pairs of a run's reports, sorted. */
+export const violatingRulesOf = (run, engine) =>
+  [
+    ...new Set(reportsOf(run, engine).map(([file, rule]) => `${file} ${rule}`)),
+  ].toSorted();

@@ -4,15 +4,19 @@ import { join } from "node:path";
 
 import { root } from "./fixture-project.mjs";
 
-export const bin = (name) => join(root, "node_modules/.bin", name);
-
-export const cli = join(root, "dist/cli.js");
-
-export const spawn = (project, command, args) => {
+const spawn = (project, command, args) => {
   const result = spawnSync(command, args, {
     cwd: project.cwd,
     encoding: "utf8",
   });
   assert.equal(result.error, undefined);
-  return result;
+  return { cwd: project.cwd, ...result };
 };
+
+/** Runs a CLI installed in node_modules/.bin in the project. */
+export const spawnBin = (project, name, args) =>
+  spawn(project, join(root, "node_modules/.bin", name), args);
+
+/** Runs the built file-contract CLI (dist/cli.js) in the project. */
+export const spawnCli = (project, args) =>
+  spawn(project, process.execPath, [join(root, "dist/cli.js"), ...args]);

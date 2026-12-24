@@ -3,8 +3,6 @@ import { fileURLToPath } from "node:url";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-const fixture = join(root, "test/e2e/fixture");
-
 /** The reports every engine gives for test/e2e/fixture with its default configs. */
 export const FIXTURE_VIOLATIONS = [
   [
@@ -25,11 +23,10 @@ export const FIXTURE_VIOLATIONS = [
 ];
 
 /**
- * The project the steps lint: test/e2e/fixture, the temporary mode's config
- * file (the CLI's default when omitted) and what the lint is expected to report.
+ * test/e2e/fixture, and the config file the temporary mode reads
+ * (the CLI's default, file-contract.config.mjs, when omitted).
  */
-export const fixtureProject = ({
+export const fixtureProject = ({ config } = {}) => ({
+  cwd: join(root, "test/e2e/fixture"),
   config,
-  violations = FIXTURE_VIOLATIONS,
-  violatingRules = [],
-} = {}) => ({ cwd: fixture, config, violations, violatingRules });
+});
