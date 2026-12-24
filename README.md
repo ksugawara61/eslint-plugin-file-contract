@@ -479,6 +479,8 @@ There are two kinds of patterns:
   A `*` at the start of a path segment does not match names starting with `.`, so `../**/components/*` with `not: ["**/*/components/*"]` matches only a parent's components.
   `*(pattern)` repeats a pattern zero or more times and `+(pattern)` one or more times, and `|` separates alternatives inside, such as `*(features/*/|widgets/*/)`.
   Unlike `**`, a repeated pattern keeps the structure of each level; see [nested directories](#nested-directories).
+  `[a-z]` matches one character of a class and `[!a-z]` or `[^a-z]` one character outside it, such as `on[A-Z]*` for `onPress` but not `once`. A class never matches `/`, and a negated class at the start of a path segment does not match `.`.
+  `\` makes the next character literal, such as `app/\[id\].tsx` for a file named `[id].tsx`.
 - **Type patterns** match the text of a type with whitespace removed, against the whole string.
   These are `definition`, `annotation`, `satisfies`, `call`, `returns`, `paramTypes`, `propValues.types` and the values of `propValues.named`.
   Here `*` matches an identifier, including `.`, such as `FragmentOf<typeof *>`.
