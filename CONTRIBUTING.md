@@ -61,3 +61,13 @@ On npmjs.com, in the package settings:
 - Publishing access: "Require two-factor authentication and disallow tokens".
 
 With these settings, a compromised GitHub account or workflow can at most stage a version; publishing it still needs the maintainer's npm 2FA.
+
+## Code scanning
+
+`.github/workflows/codeql.yml` runs CodeQL with the `security-extended` queries on every pull request, on pushes to `main` and weekly.
+It analyzes the TypeScript sources and the GitHub Actions workflows, and the results appear in the Security tab and on the pull request.
+
+In the repository settings:
+
+- Code security → Code scanning → CodeQL analysis: keep "Default setup" off. GitHub rejects the workflow's uploads while it is on.
+- Rules → Rulesets: target `main` and enable "Require code scanning results" with the tool `CodeQL`, "Security alerts" at "High or higher" and "Alerts" at "Errors", so a pull request that adds such an alert cannot be merged.
