@@ -29,6 +29,12 @@ import {
   normalizeComplexityLimit,
 } from "../utils/complexity.ts";
 import {
+  collectRenderUsages,
+  createDeclarationMatcher,
+  type DeclarationOption,
+  type RenderUsages,
+} from "../utils/declaration-entries.ts";
+import {
   type ExpandedExports,
   type ExportContractEntry,
   type ExportGroups,
@@ -132,7 +138,7 @@ export type ExportEntry = SignatureEntry & {
 };
 
 export type FileContractOptions = {
-  declarations?: DeclarationKind[];
+  declarations?: DeclarationOption[];
   defaultExport?: boolean;
   exports?: ExportContractEntry[];
   /**
@@ -168,6 +174,23 @@ const DECLARATION_KIND_SCHEMA = {
 const PATTERNS_SCHEMA = {
   items: { type: "string" },
   type: "array",
+} as const;
+
+const DECLARATION_SCHEMA = {
+  anyOf: [
+    DECLARATION_KIND_SCHEMA,
+    {
+      additionalProperties: false,
+      properties: {
+        annotation: PATTERNS_SCHEMA,
+        kind: DECLARATION_KIND_SCHEMA,
+        name: { type: "string" },
+        renderedIn: PATTERNS_SCHEMA,
+      },
+      required: ["kind"],
+      type: "object",
+    },
+  ],
 } as const;
 
 const PARAM_TYPES_SCHEMA = {
@@ -294,9 +317,19 @@ const describeContract = (
         ? messages.inheritedEntry(text, inherited.role)
         : text;
   const declarations = options.declarations ?? [];
-  const declarationLabels = declarations.map((kind) => messages.kind[kind]);
+  const declarationLabels = [
+    ...new Set(
+      declarations.map(
+        (option) =>
+          messages.kind[typeof option === "string" ? option : option.kind],
+      ),
+    ),
+  ];
   return {
-    allowedDeclarations: listOrNone(messages, declarationLabels),
+    allowedDeclarations: listOrNone(
+      messages,
+      declarations.map(messages.describeDeclaration),
+    ),
     allowedExports: listOrNone(
       messages,
       exports.descriptions
@@ -882,7 +915,9 @@ const createChecker = (
     names: entry.names?.map(globToRegExp) ?? null,
     pattern: globToRegExp(entry.from),
   }));
-  const declarations = new Set(options.declarations ?? []);
+  const matchesDeclaration = createDeclarationMatcher(
+    options.declarations ?? [],
+  );
   const sideEffects = new Set(options.sideEffects ?? []);
   const messages = messagesFor(options.locale);
   const { role } = options;
@@ -942,8 +977,13 @@ const createChecker = (
     checkValueNames(node, source, valueNames, valueEntries);
   };
 
-  const checkDeclaration = ({ kind, name, node }: Declared) => {
-    if (declarations.has(kind)) return;
+  const checkDeclaration = (declared: Declared, scope: FileScope) => {
+    if (
+      matchesDeclaration(declared, { textOf, usagesOf: scope.renderUsages })
+    ) {
+      return;
+    }
+    const { kind, name, node } = declared;
     report(
       node,
       messages.declarationNotAllowed(role, { kind, name }, allowedDeclarations),
@@ -985,6 +1025,8 @@ type FileScope = {
   localTypes: LocalTypes;
   locals: ReadonlyMap<string, Declared>;
   propMembersOf: PropMembersResolver;
+  /** Where each name in the file is used, as a JSX element or otherwise, collected on first call. */
+  renderUsages: () => RenderUsages;
   source: SourceLines;
   types: TypeScope;
 };
@@ -1140,7 +1182,7 @@ const checkStatement = (
         checker.reportStatement(statement);
         return;
       }
-      for (const item of declared) checker.checkDeclaration(item);
+      for (const item of declared) checker.checkDeclaration(item, scope);
     }
   }
 };
@@ -1271,6 +1313,7 @@ export const fileContract = defineRule({
         );
         checkFileLines(options, program, source, report);
         let biomeScores: ReadonlyMap<FunctionNode, number> | undefined;
+        let renderUsages: RenderUsages | undefined;
         const scope = {
           cognitive: {
             checked: new Set<Node>(),
@@ -1300,6 +1343,10 @@ export const fileContract = defineRule({
             context.filename,
             context.sourceCode.text,
           ),
+          renderUsages: () => {
+            renderUsages ??= collectRenderUsages(program);
+            return renderUsages;
+          },
           source,
           types: {
             aliases: collectTypeAliases(locals),
@@ -1325,7 +1372,7 @@ export const fileContract = defineRule({
         additionalProperties: false,
         properties: {
           cognitiveComplexity: COGNITIVE_LIMIT_SCHEMA,
-          declarations: { items: DECLARATION_KIND_SCHEMA, type: "array" },
+          declarations: { items: DECLARATION_SCHEMA, type: "array" },
           defaultExport: { type: "boolean" },
           exports: {
             items: {

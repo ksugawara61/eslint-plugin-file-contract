@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `file-contract`: `declarations` takes objects with conditions, as well as kind strings, such as `{ kind: "function", annotation: ["FC<Props>"], renderedIn: ["Suspense"] }`. `name` and `annotation` work as in `exports`. `renderedIn` allows a declaration only when every use of it in the file is a JSX element among the children of the listed elements, so a view can keep the component that suspends next to its `Suspense`, while other components and functions are still reported. A component passed to `fallback` is not a child. Messages list the conditions of each entry.
 - Globs take character classes. `[a-z]` matches one character of a class and `[!a-z]` (or `[^a-z]`) one character outside it, such as `on[A-Z]*` for `onPress` but not `once`, or `[a-z]*` for names that start in lowercase. A class never matches `/`, and a negated class at the start of a path segment does not match `.`. Because `[` now starts a class, write a literal bracket with `\`, such as `app/\[id\].tsx`; a `[` without a closing `]` is still literal.
 
 ## 0.0.17

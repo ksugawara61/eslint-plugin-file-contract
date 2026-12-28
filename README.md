@@ -267,23 +267,82 @@ oxlint is much faster. On a monorepo of about 2,600 TypeScript files, checking t
 Declares per role what a file may contain, and reports everything else.
 Use one config entry per role, matched to its files with `files` globs.
 
-| Option                | Description                                                                                                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`                | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.                                                                       |
-| `imports`             | Modules that may be imported or re-exported. See [imports](#imports).                                                                                                                       |
-| `exports`             | Declarations that may be exported. See [exports](#exports).                                                                                                                                 |
-| `declarations`        | Kinds of non-exported top-level declarations: `"function"`, `"constant"`, `"type"` and `"errorClass"`. See [error classes](#error-classes).                                                 |
-| `defaultExport`       | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported.                                                           |
-| `sideEffects`         | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`. A method chain on the call, such as `scenarioTest(s).given(…).step(…)`, counts as the call. |
-| `maxLines`            | The most lines a file may have. See [size limits](#size-limits).                                                                                                                            |
-| `maxLinesPerFunction` | The most lines each function in the file may have. See [size limits](#size-limits).                                                                                                         |
-| `cognitiveComplexity` | The highest cognitive complexity each function in the file may have. See [size limits](#size-limits).                                                                                       |
-| `locale`              | Message language: `"en"` (default) or `"ja"`.                                                                                                                                               |
-| `extends`             | The name of a shared contract in `settings["file-contract"].roles` to start from. See [shared roles](#shared-roles).                                                                        |
+| Option                | Description                                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `role`                | **Required.** The role's name, shown in every message. Make it say where the file is, such as `"feature service.ts"`.                                                                                  |
+| `imports`             | Modules that may be imported or re-exported. See [imports](#imports).                                                                                                                                  |
+| `exports`             | Declarations that may be exported. See [exports](#exports).                                                                                                                                            |
+| `declarations`        | Non-exported top-level declarations: kinds `"function"`, `"constant"`, `"type"` and `"errorClass"`, or entries with conditions. See [declarations](#declarations) and [error classes](#error-classes). |
+| `defaultExport`       | When `true`, allows `export default <identifier>`, such as Storybook's `export default meta`. Other default exports are reported.                                                                      |
+| `sideEffects`         | Functions that may be called at the top level, such as `"WebBrowser.maybeCompleteAuthSession"`. A method chain on the call, such as `scenarioTest(s).given(…).step(…)`, counts as the call.            |
+| `maxLines`            | The most lines a file may have. See [size limits](#size-limits).                                                                                                                                       |
+| `maxLinesPerFunction` | The most lines each function in the file may have. See [size limits](#size-limits).                                                                                                                    |
+| `cognitiveComplexity` | The highest cognitive complexity each function in the file may have. See [size limits](#size-limits).                                                                                                  |
+| `locale`              | Message language: `"en"` (default) or `"ja"`.                                                                                                                                                          |
+| `extends`             | The name of a shared contract in `settings["file-contract"].roles` to start from. See [shared roles](#shared-roles).                                                                                   |
 
 An omitted option allows nothing.
 `let`, `class`, `export *` and value re-exports from another module (`export { a } from "./a"`) are always reported.
 The one exception is a class that extends an error, which `"errorClass"` allows.
+
+#### declarations
+
+A kind string, such as `"function"`, allows every non-exported top-level declaration of that kind.
+An object allows only the declarations of its `kind` that meet all of its conditions.
+A declaration is allowed when it matches any entry.
+
+| Field        | Description                                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `kind`       | **Required.** `"function"`, `"constant"`, `"type"` or `"errorClass"`.                                            |
+| `name`       | A glob for the declared name, as in [exports](#exports).                                                         |
+| `annotation` | Type patterns for the variable's annotation, as in [exports](#exports). Variables without one do not match.      |
+| `renderedIn` | Names of JSX elements, such as `["Suspense"]`. The declaration must be rendered, and only rendered, inside them. |
+
+With `renderedIn`, every use of the name in the file must be a JSX element, such as `<BookDetailContent />`, among the children of one of the listed elements.
+Other elements may come in between, such as `<Suspense><div><BookDetailContent /></div></Suspense>`.
+A declaration that is never rendered, that is rendered outside those elements, or that is used as a value, such as `{ BookDetailContent }`, does not match.
+A component passed in an attribute, such as `<Suspense fallback={<Loading />}>`, is not a child.
+Elements match by the name written in JSX, so `<React.Suspense>` needs `"React.Suspense"`, and an aliased import needs its local name.
+
+This lets a view file keep the component that suspends next to the `Suspense` that wraps it, while it still declares no other components or functions:
+
+```json
+{
+  "declarations": [
+    "type",
+    {
+      "annotation": ["FC<Props>"],
+      "kind": "function",
+      "renderedIn": ["Suspense"]
+    }
+  ],
+  "exports": [{ "annotation": ["FC<Props>"], "kind": "function" }],
+  "role": "feature view"
+}
+```
+
+```tsx
+export const BookDetail: FC<Props> = (props) => (
+  <Suspense fallback={<p>Loading</p>}>
+    <BookDetailContent {...props} />
+  </Suspense>
+);
+
+// Allowed: rendered only as a child of Suspense.
+const BookDetailContent: FC<Props> = ({ bookId }) => {
+  const { title } = useService({ bookId });
+  return <h1>{title}</h1>;
+};
+
+// Reported: rendered outside Suspense.
+const BookRow: FC<Props> = () => <li />;
+```
+
+```text
+feature view cannot declare function BookRow. Allowed declarations: type, function (annotated FC<Props>, rendered only as a child of Suspense).
+```
+
+The object form also works in the `declarations` of a [shared role](#shared-roles).
 
 #### Error classes
 
