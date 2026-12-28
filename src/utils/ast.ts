@@ -9,7 +9,8 @@ const isNode = (value: unknown): value is Node =>
   value !== null &&
   typeof (value as { type?: unknown }).type === "string";
 
-const childNodes = (node: Node): Node[] =>
+/** The direct child nodes of node, in source order */
+export const childNodes = (node: Node): Node[] =>
   Object.entries(node).flatMap(([key, value]) => {
     if (key === "parent") return [];
     if (Array.isArray(value)) return value.filter(isNode);

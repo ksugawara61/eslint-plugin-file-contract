@@ -26,6 +26,15 @@ export type ImportDescription =
   | ImportSourceDescription
   | ImportGroupDescription;
 
+export type DeclarationDescription =
+  | DeclarationKind
+  | {
+      annotation?: string[];
+      kind: DeclarationKind;
+      name?: string;
+      renderedIn?: string[];
+    };
+
 export type ExportEntryDescription = {
   definition?: string;
   kind: DeclarationKind;
@@ -64,6 +73,7 @@ export type Messages = {
     allowed: string,
   ) => string;
   defaultExportStatement: string;
+  describeDeclaration: (entry: DeclarationDescription) => string;
   describeExport: (entry: ExportDescription) => string;
   describeImport: (entry: ImportDescription) => string;
   describeParamType: (entry: ParamTypeDescription) => string;
@@ -236,6 +246,20 @@ const en: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
     `${role} cannot declare ${enSubject(subject)}. Allowed declarations: ${allowed}.`,
   defaultExportStatement: "export default (identifier only)",
+  describeDeclaration: (entry) => {
+    if (typeof entry === "string") return EN_KIND[entry];
+    const { annotation, kind, name, renderedIn } = entry;
+    const label = name ? `${EN_KIND[kind]} ${name}` : EN_KIND[kind];
+    const conditions = [
+      ...(annotation ? [`annotated ${alternatives(annotation)}`] : []),
+      ...(renderedIn
+        ? [`rendered only as a child of ${alternatives(renderedIn)}`]
+        : []),
+    ];
+    return conditions.length > 0
+      ? `${label} (${conditions.join(", ")})`
+      : label;
+  },
   describeExport: (entry) => {
     if (!("group" in entry)) return enExportEntry(entry);
     return `${entry.group} (${entry.members.map(enExportEntry).join(", ")})`;
@@ -423,6 +447,18 @@ const ja: Messages = {
   declarationNotAllowed: (role, subject, allowed) =>
     `${role} では${jaSubject(subject)} を宣言できません。宣言できるのは ${allowed} です。`,
   defaultExportStatement: "export default（識別子のみ）",
+  describeDeclaration: (entry) => {
+    if (typeof entry === "string") return JA_KIND[entry];
+    const { annotation, kind, name, renderedIn } = entry;
+    const label = name ? `${JA_KIND[kind]} ${name}` : JA_KIND[kind];
+    const conditions = [
+      ...(annotation ? [`型注釈 ${alternatives(annotation)}`] : []),
+      ...(renderedIn ? [`${alternatives(renderedIn)} の子としてだけ描画`] : []),
+    ];
+    return conditions.length > 0
+      ? `${label}（${conditions.join("、")}）`
+      : label;
+  },
   describeExport: (entry) => {
     if (!("group" in entry)) return jaExportEntry(entry);
     return `${entry.group}（${entry.members.map(jaExportEntry).join(", ")}）`;

@@ -49,6 +49,10 @@ export type { DeclarationKind, Locale } from "./messages.ts";
 export type { AllowedFilesOptions } from "./rules/allowed-files.ts";
 export type { CognitiveComplexityOptions } from "./rules/cognitive-complexity.ts";
 export type {
+  DeclarationEntry,
+  DeclarationOption,
+} from "./utils/declaration-entries.ts";
+export type {
   ExportEntry,
   FileContractOptions,
   OptionsParamEntry,
